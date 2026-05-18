@@ -1076,6 +1076,26 @@ function deferRenderOnBlur(el) {
   el.addEventListener('blur', () => { delete el.dataset.blurRenderScheduled; render(); }, { once: true });
 }
 
+// Partial update for a row's price cells — used on coef input to reflect new
+// previews live without touching the focused input (which a full render would
+// destroy). Mirrors the cell-building logic in render().
+function updatePriceCellsForCountry(cc) {
+  const r = state.rows.find(x => x.country === cc);
+  if (!r) return;
+  const tbody = document.getElementById('tbody');
+  for (const key of productKeys()) {
+    const td = tbody.querySelector(`td.price-cell[data-cc="${cc}"][data-product-key="${key}"]`);
+    if (!td) continue;
+    const cell = r[key] || { usd: 0, local: '—' };
+    const editKey = `${key}:${cc}`;
+    const edited = state.priceEdits.get(editKey);
+    const displayLocal = edited != null ? fmtPriceLocal(edited, r.currency) : previewCell(cell, key, r);
+    td.innerHTML = displayLocal;
+    const isDiff = edited != null || displayLocal !== cell.local;
+    td.classList.toggle('diff', isDiff);
+  }
+}
+
 // Single source of truth for clearing every pending-edit collection. Called from
 // btn-reset, save success, app-switch, history/restore, import, preset apply,
 // wizard create, app-delete. Any new edit-tracking field MUST also reset here.
@@ -1790,10 +1810,10 @@ document.addEventListener('input', e => {
       if (k.endsWith(':' + cc)) state.priceEdits.delete(k);
     }
     e.target.classList.toggle('dirty', state.edits.has(cc));
-    // Don't tear down the focused input — schedule a defer-on-blur render so
-    // the user can keep typing. Cell/preview deltas update on next render.
-    if (document.activeElement === e.target) { updateSaveButtons(); deferRenderOnBlur(e.target); }
-    else render();
+    // Live-update the row's price cells without re-rendering the table — a full
+    // render would destroy the focused input.
+    updateSaveButtons();
+    updatePriceCellsForCountry(cc);
   }
   if (e.target.matches('input.base')) {
     const pid = e.target.dataset.pid;
@@ -2066,17 +2086,59 @@ document.getElementById('btn-save').addEventListener('click', save);
 document.getElementById('btn-save2').addEventListener('click', save);
 
 // ===== Push to ASC =====
+// Apple's territory catalog is currently 175 — every row must be present and
+// every product must have a computed price in every row before we let push run.
+const APPLE_TERRITORY_COUNT = 175;
+function pushPreflight() {
+  if (!state.doc?.bundle_id) return 'No active app — create or select one first';
+  if (!state.doc?.app_id) return 'Active app has no ASC app_id — set it in Edit info';
+  const products = effProducts();
+  if (products.length === 0) return 'No products to push — add a product or apply a template first';
+  const noBase = products.filter(p => !(Number(p.base_price_usd) > 0));
+  if (noBase.length) return `Products missing base_price_usd: ${noBase.map(p => p.product_id).join(', ')}`;
+  if (state.rows.length < APPLE_TERRITORY_COUNT) {
+    return `Only ${state.rows.length} of ${APPLE_TERRITORY_COUNT} territories have rows — apply a preset to fill the rest`;
+  }
+  const pKeys = productKeys();
+  const missing = [];
+  for (const r of state.rows) {
+    for (const key of pKeys) {
+      const cell = r[key];
+      if (!cell || !cell.local || cell.local === '—') {
+        missing.push(`${r.country}/${key}`);
+        if (missing.length >= 5) break;
+      }
+    }
+    if (missing.length >= 5) break;
+  }
+  if (missing.length) {
+    return `Missing computed prices for ${missing.join(', ')}${missing.length >= 5 ? '…' : ''}`;
+  }
+  return null;
+}
+
 document.getElementById('btn-push').addEventListener('click', () => {
+  const err = pushPreflight();
+  if (err) { toast(err, 'err'); return; }
   document.getElementById('push-logs').style.display = 'none';
   document.getElementById('push-logs').textContent = '';
   document.getElementById('push-warning').style.display = '';
   document.getElementById('push-run').textContent = 'Push to App Store Connect';
   document.getElementById('push-run').disabled = false;
+  document.getElementById('push-run').dataset.state = 'ready';
   document.getElementById('push-cancel').style.display = '';
   openModal('modal-push');
 });
 
 document.getElementById('push-run').addEventListener('click', async () => {
+  const pushRun = document.getElementById('push-run');
+  const pushCancel = document.getElementById('push-cancel');
+  // After a successful push the same button acts as "close the modal" — saves us
+  // from having to swap it out for a separate Close element.
+  if (pushRun.dataset.state === 'done') {
+    closeModal('modal-push');
+    return;
+  }
   if (totalDirty() > 0) {
     if (!confirm('You have unsaved changes. Save first or push current state?')) return;
   }
@@ -2084,25 +2146,54 @@ document.getElementById('push-run').addEventListener('click', async () => {
   logs.style.display = 'block';
   logs.textContent = '';
   document.getElementById('push-warning').style.display = 'none';
-  document.getElementById('push-run').textContent = 'Running…';
-  document.getElementById('push-run').disabled = true;
-  document.getElementById('push-cancel').style.display = 'none';
+  pushRun.textContent = 'Running…';
+  pushRun.disabled = true;
+  pushRun.dataset.state = 'running';
+  pushCancel.style.display = 'none';
 
   try {
     const res = await fetch('/api/push', { method: 'POST' });
-    const data = await res.json();
-    logs.textContent = data.output || data.error || '(no output)';
+    if (!res.ok || !res.body) throw new Error(`HTTP ${res.status}`);
+    const reader = res.body.getReader();
+    const decoder = new TextDecoder();
+    let buffer = '';
+    let exitCode = null;
+    // Strip the `\n__EXIT__:N\n` marker from `buf` and return the parsed exit code (or null).
+    const extractExit = (buf) => {
+      const m = buf.match(/\n__EXIT__:(-?\d+)\n?/);
+      if (!m) return { text: buf, code: null };
+      return { text: buf.slice(0, m.index) + buf.slice(m.index + m[0].length), code: parseInt(m[1], 10) };
+    };
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      buffer += decoder.decode(value, { stream: true });
+      const { text, code } = extractExit(buffer);
+      if (code != null) exitCode = code;
+      logs.textContent = text;
+      logs.scrollTop = logs.scrollHeight;
+    }
+    buffer += decoder.decode();
+    const final = extractExit(buffer);
+    if (final.code != null) exitCode = final.code;
+    logs.textContent = final.text;
     logs.scrollTop = logs.scrollHeight;
-    if (data.ok) {
+    if (exitCode === 0) {
       toast('Push completed successfully', 'ok');
-      document.getElementById('push-run').textContent = '✓ Done';
+      pushRun.textContent = '✓ Done';
+      pushRun.dataset.state = 'done';
     } else {
-      toast(`Push failed: ${data.error || 'see logs'}`, 'err');
-      document.getElementById('push-run').textContent = '✗ Failed';
+      toast(`Push failed: exit ${exitCode ?? '?'} — see logs`, 'err');
+      pushRun.textContent = '↻ Retry';
+      pushRun.dataset.state = 'ready';
     }
   } catch (e) {
     toast(`Push error: ${e.message}`, 'err');
-    document.getElementById('push-run').textContent = '✗ Network error';
+    pushRun.textContent = '↻ Retry';
+    pushRun.dataset.state = 'ready';
+  } finally {
+    pushRun.disabled = false;
+    pushCancel.style.display = '';
   }
 });
 
@@ -2334,7 +2425,15 @@ async function refreshPresets() {
         const isDefault = p.slug === defaultPresetSlug ? ' ★' : '';
         return `<option value="${escapeHtml(p.slug)}">${escapeHtml(p.name)}${isDefault} — ${p.tier_country_count} countries in ${p.tier_bucket_count} tier${p.tier_bucket_count === 1 ? '' : 's'}</option>`;
       }).join('');
-      if (prevValue && presetsCache.some(p => p.slug === prevValue)) sel.value = prevValue;
+      if (prevValue && presetsCache.some(p => p.slug === prevValue)) {
+        sel.value = prevValue;
+      } else {
+        // Default to the preset currently applied to the active app. Matches by
+        // display name because _index_strategy.source is the preset.name, not slug.
+        const activeName = state.doc?._index_strategy?.source;
+        const match = activeName ? presetsCache.find(p => p.name === activeName) : null;
+        if (match) sel.value = match.slug;
+      }
     }
     updatePresetInfo();
   } catch (err) {
@@ -2804,15 +2903,26 @@ document.getElementById('ai-delete-app').addEventListener('click', async () => {
 });
 
 // ============== Export / Import ==============
-document.getElementById('btn-export').addEventListener('click', () => {
+document.getElementById('btn-export').addEventListener('click', async () => {
   const filename = `pricing-${state.doc.bundle_id || 'app'}-${new Date().toISOString().slice(0,10)}.json`;
-  const a = document.createElement('a');
-  a.href = '/api/pricing';
-  a.download = filename;
-  document.body.appendChild(a);
-  a.click();
-  a.remove();
-  toast(`Exported ${filename}`, 'ok');
+  // Re-stringify with the same 2-space indent + trailing newline that the server
+  // uses when writing pricing.json to disk, so the exported file matches byte-for-byte
+  // (modulo filename) instead of being a single minified line.
+  try {
+    const doc = await (await fetch('/api/pricing')).json();
+    const blob = new Blob([JSON.stringify(doc, null, 2) + '\n'], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+    toast(`Exported ${filename}`, 'ok');
+  } catch (e) {
+    toast(`Export failed: ${e.message}`, 'err');
+  }
 });
 
 document.getElementById('btn-import').addEventListener('click', () => {

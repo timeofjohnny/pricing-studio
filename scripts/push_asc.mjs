@@ -181,6 +181,49 @@ async function parallelMap(items, workerCount, fn) {
   return results;
 }
 
+// Parallel resolve with a sequential retry pass for failures. Under high parallel
+// load, ASC sometimes lets requests hang past the per-attempt 30s timeout; after
+// 4 retries those tasks give up and `parallelMap` returns {ok:false}. We collect
+// the failures and retry them serially — slow path, but ensures no territory is
+// silently dropped from the push.
+//
+// `getTag(item)` produces a short human label (usually a territory code) used in
+// warn() messages so the user sees exactly which item failed and why.
+async function resolveWithRetry(items, workerCount, fn, label, getTag) {
+  const tagOf = getTag || ((item) => Array.isArray(item) ? item[0] : (item?.territory ?? String(item)));
+  const out = [];
+  const parallel = await parallelMap(items, workerCount, fn);
+  const failures = [];
+  const errorMessages = new Map(); // item-index → error message (preserves why-it-failed for retry log)
+  for (let i = 0; i < parallel.length; i++) {
+    const r = parallel[i];
+    if (r.ok && r.value) out.push(r.value);
+    else {
+      failures.push(items[i]);
+      if (!r.ok && r.error) errorMessages.set(items[i], r.error.message);
+    }
+  }
+  if (failures.length) {
+    warn(`  ${failures.length} of ${items.length} ${label} dropped by parallel pass, retrying sequentially…`);
+    for (const item of failures) {
+      const tag = tagOf(item);
+      const firstErr = errorMessages.get(item);
+      try {
+        const v = await fn(item);
+        if (v) {
+          out.push(v);
+          ok(`  recovered ${tag} on retry`);
+        } else {
+          warn(`  ! ${tag}: no matching price-point on retry${firstErr ? ` (first error: ${firstErr})` : ""}`);
+        }
+      } catch (e) {
+        warn(`  ! ${tag}: ${e.message}${firstErr && firstErr !== e.message ? ` (first error: ${firstErr})` : ""}`);
+      }
+    }
+  }
+  return out;
+}
+
 // Set per-territory subscription prices. Diff-first: read what Apple has, POST only
 // what actually changes. Override prices come from `localPrices`; everything else uses
 // Apple's equalization map from the USA base price.
@@ -253,21 +296,29 @@ async function setSubPrices(subId, basePriceUsd, localPrices = {}) {
     }
   }
 
-  // 5) Resolve override price-point IDs ONLY for territories that actually need a change.
+  // 5) Resolve override price-point IDs ONLY for territories that actually need
+  // a change. Apple returns ~801 price tiers per territory, so a comma-separated
+  // batch query would balloon to ~140K rows — actually slower than per-territory.
+  // Concurrency 6 + sequential retry-pass keeps total wall-clock low while
+  // catching transient parallel-load failures that would otherwise silently drop.
   const overrideTargets = new Map();
   if (needsOverrideResolution.length) {
-    await parallelMap(needsOverrideResolution, 2, async ([territory, amount]) => {
-      const pps = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
-        { "filter[territory]": territory, limit: 200 });
-      let best = null, delta = Infinity;
-      for (const pp of pps.data) {
-        const cp = parseFloat(pp.attributes?.customerPrice);
-        if (!Number.isFinite(cp)) continue;
-        const d = Math.abs(cp - amount);
-        if (d < delta) { delta = d; best = pp; }
-      }
-      if (best) overrideTargets.set(territory, best.id);
-    });
+    const resolved = await resolveWithRetry(needsOverrideResolution, 6,
+      async ([territory, amount]) => {
+        const pps = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
+          { "filter[territory]": territory, limit: 200 });
+        let best = null, delta = Infinity;
+        for (const pp of pps.data) {
+          const cp = parseFloat(pp.attributes?.customerPrice);
+          if (!Number.isFinite(cp)) continue;
+          const d = Math.abs(cp - amount);
+          if (d < delta) { delta = d; best = pp; }
+        }
+        return best ? { territory, pricePointId: best.id } : null;
+      },
+      "sub price overrides",
+    );
+    for (const r of resolved) overrideTargets.set(r.territory, r.pricePointId);
   }
 
   // 6) Build POST list — overrides + direct defaults.
@@ -276,22 +327,28 @@ async function setSubPrices(subId, basePriceUsd, localPrices = {}) {
   for (const [territory, ppId] of directTargets) tasks.push({ territory, pricePointId: ppId });
   if (!tasks.length) return 0;
 
-  // 7) Parallel POSTs (concurrency 2 to stay under Apple's rate limit).
-  const results = await parallelMap(tasks, 2, async (task) => {
-    await ascPost("/v1/subscriptionPrices", {
-      data: {
-        type: "subscriptionPrices",
-        attributes: { startDate: null },
-        relationships: {
-          subscription: { data: { type: "subscriptions", id: subId } },
-          subscriptionPricePoint: { data: { type: "subscriptionPricePoints", id: task.pricePointId } },
-          territory: { data: { type: "territories", id: task.territory } },
+  // 7) Parallel POSTs with sequential retry-pass for failures. Concurrency 6
+  // stays under Apple's per-minute soft ceiling; per-territory failures (after
+  // both passes) are logged with the actual error so nothing fails silently.
+  const succeeded = await resolveWithRetry(tasks, 6,
+    async (task) => {
+      await ascPost("/v1/subscriptionPrices", {
+        data: {
+          type: "subscriptionPrices",
+          attributes: { startDate: null },
+          relationships: {
+            subscription: { data: { type: "subscriptions", id: subId } },
+            subscriptionPricePoint: { data: { type: "subscriptionPricePoints", id: task.pricePointId } },
+            territory: { data: { type: "territories", id: task.territory } },
+          },
         },
-      },
-    });
-    return task.territory;
-  });
-  return results.filter(r => r.ok).length;
+      });
+      return task.territory;
+    },
+    "sub price POSTs",
+    (task) => task.territory,
+  );
+  return succeeded.length;
 }
 
 async function upsertSubIntroOffer(subId, intro) {
@@ -394,24 +451,27 @@ async function setIapPriceSchedule(iapId, basePriceUsd, localPrices = {}) {
   if (!usaBase) throw new Error(`no USA price point near $${basePriceUsd}`);
 
   // 2) For each override territory, fetch its price-points and find the match.
+  // ~801 price tiers per territory ⇒ a comma-separated batch query would balloon
+  // (140K rows). Parallel resolve with sequential retry-pass for failures.
   const manualEntries = [{ territory: "USA", pricePointId: usaBase.id }];
   const overrideEntries = Object.entries(localPrices || {})
     .filter(([t, info]) => t && t !== "USA" && Number.isFinite(info?.amount) && info.amount > 0);
-  const found = await parallelMap(overrideEntries, 2, async ([territory, info]) => {
-    const pps = await ascGetAll(`/v2/inAppPurchases/${iapId}/pricePoints`,
-      { "filter[territory]": territory, limit: 200 });
-    let best = null, d2 = Infinity;
-    for (const pp of pps.data) {
-      const cp = parseFloat(pp.attributes?.customerPrice);
-      if (!Number.isFinite(cp)) continue;
-      const dd = Math.abs(cp - info.amount);
-      if (dd < d2) { d2 = dd; best = pp; }
-    }
-    return best ? { territory, pricePointId: best.id } : null;
-  });
-  for (const r of found) {
-    if (r.ok && r.value) manualEntries.push(r.value);
-  }
+  const found = await resolveWithRetry(overrideEntries, 6,
+    async ([territory, info]) => {
+      const pps = await ascGetAll(`/v2/inAppPurchases/${iapId}/pricePoints`,
+        { "filter[territory]": territory, limit: 200 });
+      let best = null, d2 = Infinity;
+      for (const pp of pps.data) {
+        const cp = parseFloat(pp.attributes?.customerPrice);
+        if (!Number.isFinite(cp)) continue;
+        const dd = Math.abs(cp - info.amount);
+        if (dd < d2) { d2 = dd; best = pp; }
+      }
+      return best ? { territory, pricePointId: best.id } : null;
+    },
+    "IAP price overrides",
+  );
+  manualEntries.push(...found);
 
   // Compare desired manual prices to what's already in the schedule. If every
   // territory/amount matches, skip the POST entirely — saves 429 + creation churn.

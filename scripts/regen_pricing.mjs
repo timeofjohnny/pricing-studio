@@ -278,6 +278,12 @@ export async function regen({ pricingPath } = {}) {
 
   const unassigned = [];
   const newPricing = {};
+  // Mirror every computed per-country price back into products[].local_prices so
+  // push_asc.mjs (which reads local_prices for overrides) sends exactly what the
+  // UI shows. Without this, push would only send base_price_usd and rely on
+  // Apple's auto-equalization, which doesn't match our coefficient formula.
+  const computedLocalPrices = {};
+  for (const k of Object.keys(baseByKey)) computedLocalPrices[k] = {};
   for (const [region, rows] of Object.entries(regions)) {
     const out = [];
     for (const r of (rows || [])) {
@@ -316,6 +322,9 @@ export async function regen({ pricingPath } = {}) {
           usd: Math.round(usdEquiv * 100) / 100,
           local: fmtLocal(tierLocal, curr),
         };
+        if (Number.isFinite(tierLocal) && tierLocal > 0) {
+          computedLocalPrices[key][cc] = { amount: tierLocal, currency: curr };
+        }
       }
       out.push(row);
     }
@@ -323,6 +332,10 @@ export async function regen({ pricingPath } = {}) {
   }
 
   doc.pricing = newPricing;
+  for (const p of products) {
+    const k = productSlug(p.product_id);
+    p.local_prices = computedLocalPrices[k] || {};
+  }
   doc._last_regenerated = new Date().toISOString().slice(0, 10);
   doc._sources = [
     `FX: fawazahmed0/exchange-api (live, snapshot ${fxData.date || "?"})`,

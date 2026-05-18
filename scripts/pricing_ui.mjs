@@ -310,9 +310,12 @@ async function reloadDefaultsFromPreset() {
 }
 
 // Apply a preset to a pricing doc: overwrite tiers (preserves products, groups, etc).
+// Also wipes per-product local_prices so regen recomputes from the new coefficients —
+// otherwise Pull-from-ASC values (or prior manual price edits) silently override them.
 function applyPresetToDoc(doc, preset) {
   doc.tiers = JSON.parse(JSON.stringify(preset.tiers || {}));
   delete doc.overrides;
+  for (const p of (doc.products || [])) delete p.local_prices;
   doc._index_strategy = { source: preset.name, applied_at: new Date().toISOString().slice(0, 10) };
   return doc;
 }
@@ -1083,19 +1086,35 @@ const server = http.createServer(async (req, res) => {
     }
 
     if (req.method === "POST" && url.pathname === "/api/push") {
-      try {
-        const { stdout, stderr } = await runScript(PUSH, 600_000);
-        return sendJson(res, 200, {
-          ok: true,
-          output: stripAnsi(stdout) + (stderr ? "\n--- stderr ---\n" + stripAnsi(stderr) : ""),
-        });
-      } catch (e) {
-        return sendJson(res, 200, {
-          ok: false,
-          error: `exit code ${e.code}`,
-          output: stripAnsi(e.stdout || "") + (e.stderr ? "\n--- stderr ---\n" + stripAnsi(e.stderr) : ""),
-        });
-      }
+      // Stream push_asc.mjs output to the client live (chunked text/plain) so the
+      // log panel fills as territories are processed instead of staying empty for
+      // 30-60s. The exit code is written on the final line as `__EXIT__:N` which
+      // the client parses out before display.
+      res.writeHead(200, {
+        "Content-Type": "text/plain; charset=utf-8",
+        "Cache-Control": "no-store",
+        "X-Accel-Buffering": "no",
+      });
+      const child = spawn(process.execPath, [PUSH], { cwd: ROOT, env: process.env });
+      const writeChunk = (d) => res.write(stripAnsi(d.toString("utf8")));
+      child.stdout.on("data", writeChunk);
+      child.stderr.on("data", writeChunk);
+      const timer = setTimeout(() => {
+        child.kill("SIGKILL");
+        res.write("\n__EXIT__:-1\n");
+        res.end();
+      }, 10 * 60_000);
+      child.on("close", (code) => {
+        clearTimeout(timer);
+        res.write(`\n__EXIT__:${code}\n`);
+        res.end();
+      });
+      child.on("error", (e) => {
+        clearTimeout(timer);
+        res.write(`\nspawn error: ${e.message}\n__EXIT__:-1\n`);
+        res.end();
+      });
+      return;
     }
 
     res.writeHead(404);
