@@ -158,14 +158,16 @@ async function pullSubPrices(s, pricesByProduct) {
 
 // Read the active introductory offer for a subscription, if any.
 //
-// Apple returns one record per territory (often 50+), each with the same
-// `offerMode/duration/numberOfPeriods` for a universal offer. We summarise that
-// catalogue down to a single `intro_offer` by taking the most common
-// (mode, duration, periods) combination across always-on records (endDate=null).
-// `startDate` is always set by Apple at creation time — it's not a signal of a
-// limited offer, so we don't filter on it. Time-limited offers (endDate set) and
-// region-specific variants would round-trip badly through our single-offer model
-// and are therefore ignored on read.
+// Apple's model: up to one `subscriptionIntroductoryOffer` record per territory
+// (max 175). Records are independent — you can have FREE_TRIAL in 100 countries
+// and nothing in the other 75. Our pricing.json model only stores one offer per
+// product, so we summarise the territory map to the most common
+// (offerMode, duration, numberOfPeriods) tuple across always-on records
+// (endDate=null). Time-limited offers (endDate set) are skipped because they
+// can't round-trip through push (push creates always-on records).
+//
+// `startDate` is always set by Apple at creation time; it does not indicate a
+// limited offer, so it's not used for filtering.
 async function pullSubIntroOffer(s, introBySubId) {
   try {
     const r = await ascGetAll(`/v1/subscriptions/${s.id}/introductoryOffers`, { limit: 200 });
