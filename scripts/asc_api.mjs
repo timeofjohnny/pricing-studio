@@ -1,38 +1,25 @@
 // Direct App Store Connect REST API client.
 //
-// Credentials are read from ASC_KEY_ID / ASC_ISSUER_ID / ASC_PRIVATE_KEY_PEM env vars.
-// On startup we also auto-load the project's .env file (no npm dep — tiny parser below)
-// so that running `node scripts/pricing_ui.mjs` from the repo just works.
+// Credentials come from process.env first, then the macOS login keychain
+// (service="pricing-studio", account=ASC_KEY_ID|ASC_ISSUER_ID|ASC_PRIVATE_KEY_PEM).
 
-import fs from "node:fs/promises";
-import { readFileSync, existsSync } from "node:fs";
+import { execFileSync } from "node:child_process";
 import crypto from "node:crypto";
-import path from "node:path";
-import { fileURLToPath } from "node:url";
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-const ROOT = path.resolve(__dirname, "..");
-const ENV_FILE = path.join(ROOT, ".env");
-
-// Minimal .env parser — supports KEY=value, # comments, blank lines.
-// Values that start with " or ' are JSON-parsed so embedded \n, \", etc. work.
-function loadDotenv() {
-  if (!existsSync(ENV_FILE)) return;
-  const text = readFileSync(ENV_FILE, "utf8");
-  for (const raw of text.split(/\r?\n/)) {
-    const line = raw.trim();
-    if (!line || line.startsWith("#")) continue;
-    const eq = line.indexOf("=");
-    if (eq < 0) continue;
-    const key = line.slice(0, eq).trim();
-    let value = line.slice(eq + 1).trim();
-    if ((value.startsWith('"') && value.endsWith('"')) || (value.startsWith("'") && value.endsWith("'"))) {
-      try { value = JSON.parse(value.replace(/^'(.*)'$/, '"$1"')); } catch {}
-    }
-    if (!(key in process.env)) process.env[key] = value; // existing env wins
+const KEYCHAIN_SERVICE = "pricing-studio";
+function keychainGet(name) {
+  if (process.platform !== "darwin") return null;
+  try {
+    const out = execFileSync(
+      "security",
+      ["find-generic-password", "-s", KEYCHAIN_SERVICE, "-a", name, "-w"],
+      { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] },
+    );
+    return out.replace(/\n$/, "");
+  } catch {
+    return null;
   }
 }
-loadDotenv();
 
 const API_BASE = "https://api.appstoreconnect.apple.com";
 const JWT_TTL_SECONDS = 20 * 60; // Apple max is 20 min
@@ -43,9 +30,12 @@ let _jwtExpiresAt = 0;
 
 async function loadCreds() {
   if (_creds) return _creds;
-  const { ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PEM } = process.env;
+  const read = (name) => process.env[name] || keychainGet(name);
+  const ASC_KEY_ID = read("ASC_KEY_ID");
+  const ASC_ISSUER_ID = read("ASC_ISSUER_ID");
+  const ASC_PRIVATE_KEY_PEM = read("ASC_PRIVATE_KEY_PEM");
   if (!ASC_KEY_ID || !ASC_ISSUER_ID || !ASC_PRIVATE_KEY_PEM) {
-    throw new Error("ASC credentials missing — set ASC_KEY_ID, ASC_ISSUER_ID, ASC_PRIVATE_KEY_PEM (in .env or shell env)");
+    throw new Error("ASC credentials missing — set ASC_KEY_ID/ASC_ISSUER_ID/ASC_PRIVATE_KEY_PEM in shell env, or store them in macOS Keychain under service \"pricing-studio\"");
   }
   _creds = {
     keyID: ASC_KEY_ID,
