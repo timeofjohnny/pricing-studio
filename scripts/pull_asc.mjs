@@ -59,8 +59,10 @@ export async function pullFromAsc(appId) {
 
   // Per-product per-country prices. Parallel.
   const pricesByProduct = new Map();
+  const introBySubId = new Map();
   await Promise.all([
     ...subs.map(s => pullSubPrices(s, pricesByProduct)),
+    ...subs.map(s => pullSubIntroOffer(s, introBySubId)),
     ...iaps.map(it => pullIapPrices(it, pricesByProduct)),
   ]);
 
@@ -82,6 +84,7 @@ export async function pullFromAsc(appId) {
     const locs = await fetchLocalizations(`/v1/subscriptions/${s.id}/subscriptionLocalizations`);
     const px = pricesByProduct.get(s.product_id) || { base_usd: 0, per_country: {} };
     const days = PERIOD_DAYS[s.subscription_period] || null;
+    const intro = introBySubId.get(s.id);
     products.push({
       product_id: s.product_id,
       reference_name: s.reference_name,
@@ -91,6 +94,7 @@ export async function pullFromAsc(appId) {
       base_price_usd: px.base_usd || 0,
       asc_prices: px.per_country,
       localizations: locs,
+      ...(intro ? { intro_offer: intro } : {}),
     });
   }
 
@@ -149,6 +153,42 @@ async function pullSubPrices(s, pricesByProduct) {
       if (iso3 === "USA") baseUsd = amount;
     }
     pricesByProduct.set(s.product_id, { base_usd: baseUsd, per_country: perCountry });
+  } catch {}
+}
+
+// Read the active introductory offer for a subscription, if any.
+//
+// Apple returns one record per territory (often 50+), each with the same
+// `offerMode/duration/numberOfPeriods` for a universal offer. We summarise that
+// catalogue down to a single `intro_offer` by taking the most common
+// (mode, duration, periods) combination across always-on records (endDate=null).
+// `startDate` is always set by Apple at creation time — it's not a signal of a
+// limited offer, so we don't filter on it. Time-limited offers (endDate set) and
+// region-specific variants would round-trip badly through our single-offer model
+// and are therefore ignored on read.
+async function pullSubIntroOffer(s, introBySubId) {
+  try {
+    const r = await ascGetAll(`/v1/subscriptions/${s.id}/introductoryOffers`, { limit: 200 });
+    const counts = new Map();
+    for (const d of (r.data || [])) {
+      const a = d.attributes || {};
+      if (a.endDate) continue;
+      if (!a.offerMode || !a.duration) continue;
+      const periods = Number.isFinite(a.numberOfPeriods) ? a.numberOfPeriods : 1;
+      const key = `${a.offerMode}|${a.duration}|${periods}`;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
+    if (!counts.size) return;
+    let best = null, bestCount = -1;
+    for (const [key, count] of counts) {
+      if (count > bestCount) { best = key; bestCount = count; }
+    }
+    const [mode, duration, periods] = best.split("|");
+    introBySubId.set(s.id, {
+      mode,
+      duration,
+      periods: parseInt(periods, 10) || 1,
+    });
   } catch {}
 }
 
@@ -332,6 +372,9 @@ export function diffDocs(current, merged) {
     const bLocCount = Object.keys(b.localizations || {}).length;
     const aLocCount = Object.keys(a.localizations || {}).length;
     if (bLocCount !== aLocCount) fieldChanges.push(["localizations.count", bLocCount, aLocCount]);
+    const bIntro = b.intro_offer ? `${b.intro_offer.mode}/${b.intro_offer.duration}/${b.intro_offer.periods || 1}` : "(none)";
+    const aIntro = a.intro_offer ? `${a.intro_offer.mode}/${a.intro_offer.duration}/${a.intro_offer.periods || 1}` : "(none)";
+    if (bIntro !== aIntro) fieldChanges.push(["intro_offer", bIntro, aIntro]);
     if (fieldChanges.length) changed.push({ product_id: pid, changes: fieldChanges });
   }
   let appInfoChange = null;
