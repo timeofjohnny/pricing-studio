@@ -1,0 +1,608 @@
+#!/usr/bin/env node
+// Push IAP configuration from apps/<bundle>/pricing.json to App Store Connect.
+//
+// Idempotent: skips creation if a resource with the same canonical key exists, but always
+// re-applies metadata. Resolves the active app from .current-app, or --app <bundle> flag.
+
+import fs from "node:fs/promises";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
+import crypto from "node:crypto";
+import { ascGet, ascGetAll, ascPost, ascPatch, ascDelete, decodeAscId } from "./asc_api.mjs";
+
+const __dirname = path.dirname(fileURLToPath(import.meta.url));
+const ROOT = path.resolve(__dirname, "..");
+
+const cFg = (s) => `\x1b[1;36m${s}\x1b[0m`;
+const cOk = (s) => `\x1b[1;32m${s}\x1b[0m`;
+const cWa = (s) => `\x1b[1;33m${s}\x1b[0m`;
+const log = (...a) => console.log(cFg("▸"), ...a);
+const ok  = (...a) => console.log(" ", cOk("✓"), ...a);
+const warn = (...a) => console.log(" ", cWa("!"), ...a);
+
+async function resolveActiveBundle() {
+  let bundle = "";
+  for (let i = 2; i < process.argv.length; i++) {
+    if (process.argv[i] === "--app" && process.argv[i + 1]) { bundle = process.argv[i + 1]; break; }
+  }
+  if (!bundle) {
+    try { bundle = (await fs.readFile(path.join(ROOT, ".current-app"), "utf8")).trim(); } catch {}
+  }
+  if (!bundle) throw new Error(".current-app missing and no --app <bundle> passed");
+  return bundle;
+}
+
+// ---------- Lookups (return id or null) ----------
+async function findGroupId(appId, referenceName) {
+  const r = await ascGetAll(`/v1/apps/${appId}/subscriptionGroups`, { limit: 200 });
+  return r.data.find(d => d.attributes?.referenceName === referenceName)?.id || null;
+}
+async function findSubId(groupId, productId) {
+  const r = await ascGetAll(`/v1/subscriptionGroups/${groupId}/subscriptions`, { limit: 200 });
+  return r.data.find(d => d.attributes?.productId === productId)?.id || null;
+}
+async function findIapId(appId, productId) {
+  const r = await ascGetAll(`/v1/apps/${appId}/inAppPurchasesV2`, { limit: 200 });
+  return r.data.find(d => d.attributes?.productId === productId)?.id || null;
+}
+async function findSubLocId(subId, locale) {
+  const r = await ascGetAll(`/v1/subscriptions/${subId}/subscriptionLocalizations`, { limit: 200 });
+  return r.data.find(d => d.attributes?.locale === locale)?.id || null;
+}
+async function findIapLocId(iapId, locale) {
+  const r = await ascGetAll(`/v2/inAppPurchases/${iapId}/inAppPurchaseLocalizations`, { limit: 200 });
+  return r.data.find(d => d.attributes?.locale === locale)?.id || null;
+}
+async function findGroupLocId(groupId, locale) {
+  const r = await ascGetAll(`/v1/subscriptionGroups/${groupId}/subscriptionGroupLocalizations`, { limit: 200 });
+  return r.data.find(d => d.attributes?.locale === locale)?.id || null;
+}
+
+// ---------- App-info Privacy URL ----------
+async function setAppInfoPrivacyUrl(appId, locale, url) {
+  // Get the appInfo, find the localization for `locale`, PATCH privacyPolicyUrl.
+  const infos = await ascGet(`/v1/apps/${appId}/appInfos`, { limit: 1 });
+  const appInfoId = infos.data?.[0]?.id;
+  if (!appInfoId) { warn("no appInfo found — skipping"); return; }
+  const locs = await ascGetAll(`/v1/appInfos/${appInfoId}/appInfoLocalizations`, { limit: 200 });
+  const existing = locs.data.find(d => d.attributes?.locale === locale);
+  if (existing) {
+    await ascPatch(`/v1/appInfoLocalizations/${existing.id}`, {
+      data: { type: "appInfoLocalizations", id: existing.id, attributes: { privacyPolicyUrl: url } }
+    });
+  } else {
+    await ascPost("/v1/appInfoLocalizations", {
+      data: {
+        type: "appInfoLocalizations",
+        attributes: { locale, privacyPolicyUrl: url },
+        relationships: { appInfo: { data: { type: "appInfos", id: appInfoId } } },
+      }
+    });
+  }
+}
+
+// ---------- Subscription groups ----------
+async function ensureGroup(appId, refName) {
+  const existing = await findGroupId(appId, refName);
+  if (existing) { ok(`Group exists: ${existing}`); return existing; }
+  const r = await ascPost("/v1/subscriptionGroups", {
+    data: {
+      type: "subscriptionGroups",
+      attributes: { referenceName: refName },
+      relationships: { app: { data: { type: "apps", id: appId } } },
+    }
+  });
+  ok(`Created group ${r.data.id}`);
+  return r.data.id;
+}
+
+async function upsertGroupLocalizations(groupId, locs) {
+  for (const [locale, payload] of Object.entries(locs || {})) {
+    const existing = await findGroupLocId(groupId, locale);
+    if (existing) continue;
+    await ascPost("/v1/subscriptionGroupLocalizations", {
+      data: {
+        type: "subscriptionGroupLocalizations",
+        attributes: { locale, name: payload.name },
+        relationships: { subscriptionGroup: { data: { type: "subscriptionGroups", id: groupId } } },
+      }
+    });
+    ok(`Group localization ${locale}`);
+  }
+}
+
+// ---------- Subscriptions ----------
+async function ensureSubscription(groupId, productId, refName, period) {
+  const existing = await findSubId(groupId, productId);
+  if (existing) { ok(`Sub exists: ${existing}`); return existing; }
+  const r = await ascPost("/v1/subscriptions", {
+    data: {
+      type: "subscriptions",
+      attributes: { name: refName, productId, subscriptionPeriod: period },
+      relationships: { group: { data: { type: "subscriptionGroups", id: groupId } } },
+    }
+  });
+  ok(`Created sub ${r.data.id}`);
+  return r.data.id;
+}
+
+async function upsertSubLocalizations(subId, locs) {
+  for (const [locale, payload] of Object.entries(locs || {})) {
+    if (await findSubLocId(subId, locale)) continue;
+    await ascPost("/v1/subscriptionLocalizations", {
+      data: {
+        type: "subscriptionLocalizations",
+        attributes: { locale, name: payload.display_name, description: payload.description || "" },
+        relationships: { subscription: { data: { type: "subscriptions", id: subId } } },
+      }
+    });
+    ok(`  Localization ${locale}`);
+  }
+}
+
+async function setSubAvailability(subId, territories, availableInNewTerritories = true) {
+  // Diff-first: skip the POST if Apple already has exactly this number of territories.
+  // The compound response inlines only 10 territories regardless of `limit`, but the
+  // `meta.paging.total` is authoritative. Since both sides start from Apple's full
+  // catalog the count is sufficient (any subset would have a smaller `total`).
+  try {
+    const r = await ascGet(`/v1/subscriptions/${subId}/subscriptionAvailability`,
+      { "include": "availableTerritories" });
+    const total = r.data?.relationships?.availableTerritories?.meta?.paging?.total;
+    if (total === territories.length) return false;
+  } catch { /* no availability yet — fall through to POST */ }
+  const territoryRefs = territories.map(t => ({ type: "territories", id: t }));
+  await ascPost("/v1/subscriptionAvailabilities", {
+    data: {
+      type: "subscriptionAvailabilities",
+      attributes: { availableInNewTerritories },
+      relationships: {
+        subscription: { data: { type: "subscriptions", id: subId } },
+        availableTerritories: { data: territoryRefs },
+      },
+    }
+  });
+  return true;
+}
+
+// Concurrency limiter for parallel POSTs — Apple's API tolerates ~5 in flight
+// without 429ing on this endpoint; the asc_api retry layer handles any backoff.
+async function parallelMap(items, workerCount, fn) {
+  const results = new Array(items.length);
+  let next = 0;
+  async function worker() {
+    while (next < items.length) {
+      const i = next++;
+      try { results[i] = { ok: true, value: await fn(items[i], i) }; }
+      catch (e) { results[i] = { ok: false, error: e }; }
+    }
+  }
+  await Promise.all(Array.from({ length: workerCount }, () => worker()));
+  return results;
+}
+
+// Set per-territory subscription prices. Diff-first: read what Apple has, POST only
+// what actually changes. Override prices come from `localPrices`; everything else uses
+// Apple's equalization map from the USA base price.
+//
+// Optimization: per-territory price-point resolution (4 paginated GETs per country)
+// is the expensive step, so we resolve overrides ONLY for territories whose target
+// differs from what Apple currently has. For an idempotent re-run this is zero.
+async function setSubPrices(subId, basePriceUsd, localPrices = {}) {
+  // 1) USA base price-point.
+  const usaPP = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
+    { "filter[territory]": "USA", limit: 200 });
+  let usaBase = null, bestDelta = Infinity;
+  for (const pp of usaPP.data) {
+    const cp = parseFloat(pp.attributes?.customerPrice);
+    if (!Number.isFinite(cp)) continue;
+    const d = Math.abs(cp - basePriceUsd);
+    if (d < bestDelta) { bestDelta = d; usaBase = pp; }
+  }
+  if (!usaBase) throw new Error(`no USA price point near $${basePriceUsd}`);
+
+  // 2) Equalization map — Apple's default per-territory mapping from this USA base.
+  const eq = await ascGetAll(`/v1/subscriptionPricePoints/${usaBase.id}/equalizations`, { limit: 200 });
+  const defaultByTerritory = new Map();
+  for (const e of eq.data) {
+    const t = e.relationships?.territory?.data?.id;
+    if (t) defaultByTerritory.set(t, e.id);
+  }
+
+  // 3) Read current state.
+  const cur = await ascGetAll(`/v1/subscriptions/${subId}/prices`,
+    { include: "subscriptionPricePoint,territory", limit: 200 });
+  const currentByTerritory = new Map(); // iso3 → { ppId, amount }
+  const currentAmountByPP = new Map();
+  for (const inc of cur.included) {
+    if (inc.type !== "subscriptionPricePoints") continue;
+    const amt = parseFloat(inc.attributes?.customerPrice);
+    if (Number.isFinite(amt)) currentAmountByPP.set(inc.id, amt);
+  }
+  for (const entry of cur.data) {
+    const decoded = decodeAscId(entry.id) || {};
+    if (String(decoded.p ?? "") !== "0") continue;
+    const t = entry.relationships?.territory?.data?.id;
+    const ppId = entry.relationships?.subscriptionPricePoint?.data?.id;
+    if (t && ppId) currentByTerritory.set(t, { ppId, amount: currentAmountByPP.get(ppId) });
+  }
+
+  // 4) Diff: for each territory, decide target price-point. Resolve override ID lazily
+  // and only for territories whose current price doesn't already match the override
+  // amount. This avoids resolving 175 overrides when re-pulled local_prices already
+  // match what Apple has.
+  const allTerritories = new Set([...defaultByTerritory.keys(), ...Object.keys(localPrices || {})]);
+  const needsOverrideResolution = []; // [iso3, targetAmount]
+  const directTargets = new Map(); // iso3 → ppId (overrides we already know aren't needed; default fallbacks)
+
+  for (const territory of allTerritories) {
+    const ov = localPrices?.[territory];
+    const overrideAmt = ov && Number.isFinite(ov.amount) && ov.amount > 0 ? ov.amount : null;
+    const curEntry = currentByTerritory.get(territory);
+
+    if (overrideAmt != null) {
+      // If current matches override (within charm tolerance), no work needed.
+      if (curEntry && Math.abs(curEntry.amount - overrideAmt) < 0.005) continue;
+      needsOverrideResolution.push([territory, overrideAmt]);
+    } else {
+      // No override → target is the equalization default.
+      const defaultPP = defaultByTerritory.get(territory);
+      if (!defaultPP) continue;
+      if (curEntry?.ppId === defaultPP) continue;
+      directTargets.set(territory, defaultPP);
+    }
+  }
+
+  // 5) Resolve override price-point IDs ONLY for territories that actually need a change.
+  const overrideTargets = new Map();
+  if (needsOverrideResolution.length) {
+    await parallelMap(needsOverrideResolution, 2, async ([territory, amount]) => {
+      const pps = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
+        { "filter[territory]": territory, limit: 200 });
+      let best = null, delta = Infinity;
+      for (const pp of pps.data) {
+        const cp = parseFloat(pp.attributes?.customerPrice);
+        if (!Number.isFinite(cp)) continue;
+        const d = Math.abs(cp - amount);
+        if (d < delta) { delta = d; best = pp; }
+      }
+      if (best) overrideTargets.set(territory, best.id);
+    });
+  }
+
+  // 6) Build POST list — overrides + direct defaults.
+  const tasks = [];
+  for (const [territory, ppId] of overrideTargets) tasks.push({ territory, pricePointId: ppId });
+  for (const [territory, ppId] of directTargets) tasks.push({ territory, pricePointId: ppId });
+  if (!tasks.length) return 0;
+
+  // 7) Parallel POSTs (concurrency 2 to stay under Apple's rate limit).
+  const results = await parallelMap(tasks, 2, async (task) => {
+    await ascPost("/v1/subscriptionPrices", {
+      data: {
+        type: "subscriptionPrices",
+        attributes: { startDate: null },
+        relationships: {
+          subscription: { data: { type: "subscriptions", id: subId } },
+          subscriptionPricePoint: { data: { type: "subscriptionPricePoints", id: task.pricePointId } },
+          territory: { data: { type: "territories", id: task.territory } },
+        },
+      },
+    });
+    return task.territory;
+  });
+  return results.filter(r => r.ok).length;
+}
+
+async function upsertSubIntroOffer(subId, intro) {
+  // intro = { mode: 'FREE_TRIAL', duration: 'THREE_DAYS', periods: 1 }
+  const existing = await ascGetAll(`/v1/subscriptions/${subId}/introductoryOffers`, { limit: 200 });
+  if (existing.data.length > 0) return false;
+  await ascPost("/v1/subscriptionIntroductoryOffers", {
+    data: {
+      type: "subscriptionIntroductoryOffers",
+      attributes: {
+        offerMode: intro.mode,
+        duration: intro.duration,
+        numberOfPeriods: intro.periods || 1,
+      },
+      relationships: { subscription: { data: { type: "subscriptions", id: subId } } },
+    }
+  });
+  return true;
+}
+
+// ---------- IAPs ----------
+async function ensureIap(appId, productId, refName, type) {
+  const existing = await findIapId(appId, productId);
+  if (existing) { ok(`IAP exists: ${existing}`); return existing; }
+  const r = await ascPost("/v2/inAppPurchases", {
+    data: {
+      type: "inAppPurchases",
+      attributes: { name: refName, productId, inAppPurchaseType: type },
+      relationships: { app: { data: { type: "apps", id: appId } } },
+    }
+  });
+  ok(`Created IAP ${r.data.id}`);
+  return r.data.id;
+}
+
+async function upsertIapLocalizations(iapId, locs) {
+  for (const [locale, payload] of Object.entries(locs || {})) {
+    if (await findIapLocId(iapId, locale)) continue;
+    await ascPost("/v1/inAppPurchaseLocalizations", {
+      data: {
+        type: "inAppPurchaseLocalizations",
+        attributes: { locale, name: payload.display_name, description: payload.description || "" },
+        relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: iapId } } },
+      }
+    });
+    ok(`  Localization ${locale}`);
+  }
+}
+
+async function setIapAvailability(iapId, territories, availableInNewTerritories = true) {
+  try {
+    const r = await ascGet(`/v2/inAppPurchases/${iapId}/inAppPurchaseAvailability`,
+      { "include": "availableTerritories" });
+    const total = r.data?.relationships?.availableTerritories?.meta?.paging?.total;
+    if (total === territories.length) return false;
+  } catch { /* no availability yet */ }
+  const territoryRefs = territories.map(t => ({ type: "territories", id: t }));
+  await ascPost("/v1/inAppPurchaseAvailabilities", {
+    data: {
+      type: "inAppPurchaseAvailabilities",
+      attributes: { availableInNewTerritories },
+      relationships: {
+        inAppPurchase: { data: { type: "inAppPurchases", id: iapId } },
+        availableTerritories: { data: territoryRefs },
+      },
+    }
+  });
+  return true;
+}
+
+async function setIapPriceSchedule(iapId, basePriceUsd, localPrices = {}) {
+  // 0) If schedule already exists with the same manual prices, skip — Apple's
+  // `inAppPurchasePriceSchedules` POST creates a NEW schedule each time, which can
+  // 429 on rapid re-runs. Diff-first against existing manualPrices.
+  let existingManual = null;
+  try {
+    const r = await ascGetAll(`/v1/inAppPurchasePriceSchedules/${iapId}/manualPrices`,
+      { "include": "inAppPurchasePricePoint,territory", limit: 200 });
+    existingManual = new Map();
+    const ppById = new Map();
+    for (const inc of r.included) if (inc.type === "inAppPurchasePricePoints") ppById.set(inc.id, inc);
+    for (const pr of r.data) {
+      const iso3 = pr.relationships?.territory?.data?.id;
+      const ppId = pr.relationships?.inAppPurchasePricePoint?.data?.id;
+      const pp = ppById.get(ppId);
+      if (iso3 && pp) existingManual.set(iso3, parseFloat(pp.attributes?.customerPrice));
+    }
+  } catch { /* no schedule yet — create one below */ }
+
+  // 1) USA base price-point — targeted by territory filter.
+  const usaPP = await ascGetAll(`/v2/inAppPurchases/${iapId}/pricePoints`,
+    { "filter[territory]": "USA", limit: 200 });
+  let usaBase = null, delta = Infinity;
+  for (const pp of usaPP.data) {
+    const cp = parseFloat(pp.attributes?.customerPrice);
+    if (!Number.isFinite(cp)) continue;
+    const d = Math.abs(cp - basePriceUsd);
+    if (d < delta) { delta = d; usaBase = pp; }
+  }
+  if (!usaBase) throw new Error(`no USA price point near $${basePriceUsd}`);
+
+  // 2) For each override territory, fetch its price-points and find the match.
+  const manualEntries = [{ territory: "USA", pricePointId: usaBase.id }];
+  const overrideEntries = Object.entries(localPrices || {})
+    .filter(([t, info]) => t && t !== "USA" && Number.isFinite(info?.amount) && info.amount > 0);
+  const found = await parallelMap(overrideEntries, 2, async ([territory, info]) => {
+    const pps = await ascGetAll(`/v2/inAppPurchases/${iapId}/pricePoints`,
+      { "filter[territory]": territory, limit: 200 });
+    let best = null, d2 = Infinity;
+    for (const pp of pps.data) {
+      const cp = parseFloat(pp.attributes?.customerPrice);
+      if (!Number.isFinite(cp)) continue;
+      const dd = Math.abs(cp - info.amount);
+      if (dd < d2) { d2 = dd; best = pp; }
+    }
+    return best ? { territory, pricePointId: best.id } : null;
+  });
+  for (const r of found) {
+    if (r.ok && r.value) manualEntries.push(r.value);
+  }
+
+  // Compare desired manual prices to what's already in the schedule. If every
+  // territory/amount matches, skip the POST entirely — saves 429 + creation churn.
+  if (existingManual) {
+    const desired = new Map();
+    desired.set("USA", basePriceUsd);
+    for (const [iso3, info] of Object.entries(localPrices || {})) {
+      if (iso3 !== "USA" && Number.isFinite(info?.amount)) desired.set(iso3, info.amount);
+    }
+    let allMatch = desired.size === existingManual.size;
+    if (allMatch) {
+      for (const [iso3, amount] of desired) {
+        const have = existingManual.get(iso3);
+        if (!Number.isFinite(have) || Math.abs(have - amount) > 0.005) { allMatch = false; break; }
+      }
+    }
+    if (allMatch) return 0; // nothing to change
+  }
+
+  // Compound POST: data + included with template IDs (JSON:API atomic create).
+  const included = manualEntries.map((p, idx) => ({
+    type: "inAppPurchasePrices",
+    id: `\${manualPrice${idx + 1}}`,
+    attributes: { startDate: null },
+    relationships: {
+      inAppPurchasePricePoint: { data: { type: "inAppPurchasePricePoints", id: p.pricePointId } },
+      territory: { data: { type: "territories", id: p.territory } },
+    },
+  }));
+  const refs = manualEntries.map((_, idx) => ({ type: "inAppPurchasePrices", id: `\${manualPrice${idx + 1}}` }));
+
+  await ascPost("/v1/inAppPurchasePriceSchedules", {
+    data: {
+      type: "inAppPurchasePriceSchedules",
+      relationships: {
+        inAppPurchase: { data: { type: "inAppPurchases", id: iapId } },
+        baseTerritory: { data: { type: "territories", id: "USA" } },
+        manualPrices: { data: refs },
+      },
+    },
+    included,
+  });
+  return manualEntries.length;
+}
+
+// ---------- Multipart screenshot upload (Apple session-based) ----------
+async function uploadReviewScreenshotForSub(subId, filePath) {
+  const data = await fs.readFile(filePath);
+  const fileName = path.basename(filePath);
+  // 1) Create the screenshot resource with file metadata.
+  const created = await ascPost("/v1/subscriptionAppStoreReviewScreenshots", {
+    data: {
+      type: "subscriptionAppStoreReviewScreenshots",
+      attributes: { fileName, fileSize: data.length },
+      relationships: { subscription: { data: { type: "subscriptions", id: subId } } },
+    }
+  });
+  const id = created.data.id;
+  const ops = created.data.attributes?.uploadOperations || [];
+  // 2) PUT each chunk per upload operation.
+  for (const op of ops) {
+    const headers = {};
+    for (const h of op.requestHeaders || []) headers[h.name] = h.value;
+    const slice = data.subarray(op.offset, op.offset + op.length);
+    const res = await fetch(op.url, { method: op.method, headers, body: slice });
+    if (!res.ok) throw new Error(`screenshot chunk upload failed: ${res.status}`);
+  }
+  // 3) PATCH the resource to mark upload complete.
+  const checksum = crypto.createHash("md5").update(data).digest("hex");
+  await ascPatch(`/v1/subscriptionAppStoreReviewScreenshots/${id}`, {
+    data: { type: "subscriptionAppStoreReviewScreenshots", id, attributes: { uploaded: true, sourceFileChecksum: checksum } }
+  });
+  return id;
+}
+
+async function uploadReviewScreenshotForIap(iapId, filePath) {
+  const data = await fs.readFile(filePath);
+  const fileName = path.basename(filePath);
+  const created = await ascPost("/v1/inAppPurchaseAppStoreReviewScreenshots", {
+    data: {
+      type: "inAppPurchaseAppStoreReviewScreenshots",
+      attributes: { fileName, fileSize: data.length },
+      relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: iapId } } },
+    }
+  });
+  const id = created.data.id;
+  const ops = created.data.attributes?.uploadOperations || [];
+  for (const op of ops) {
+    const headers = {};
+    for (const h of op.requestHeaders || []) headers[h.name] = h.value;
+    const slice = data.subarray(op.offset, op.offset + op.length);
+    const res = await fetch(op.url, { method: op.method, headers, body: slice });
+    if (!res.ok) throw new Error(`screenshot chunk upload failed: ${res.status}`);
+  }
+  const checksum = crypto.createHash("md5").update(data).digest("hex");
+  await ascPatch(`/v1/inAppPurchaseAppStoreReviewScreenshots/${id}`, {
+    data: { type: "inAppPurchaseAppStoreReviewScreenshots", id, attributes: { uploaded: true, sourceFileChecksum: checksum } }
+  });
+  return id;
+}
+
+function resolveScreenshot(config, productId) {
+  const p = (config.products || []).find(x => x.product_id === productId);
+  const rel = p?.review_screenshot || config.review_screenshot;
+  return rel ? path.join(ROOT, rel) : null;
+}
+
+// ---------- Main ----------
+async function main() {
+  const bundle = await resolveActiveBundle();
+  const configPath = path.join(ROOT, "apps", bundle, "pricing.json");
+  const config = JSON.parse(await fs.readFile(configPath, "utf8"));
+  const appId = config.app_id;
+  if (!appId) throw new Error(`no app_id in ${configPath}`);
+
+  // Territories: full Apple catalog.
+  const tList = await ascGetAll("/v1/territories", { limit: 200 });
+  const allTerritories = tList.data.map(d => d.id);
+  log(`Apple territories: ${allTerritories.length}`);
+
+  // 1) Privacy URL
+  if (config.app_info?.privacy_policy_url) {
+    log(`App-level Privacy URL → ${config.app_info.privacy_policy_url}`);
+    await setAppInfoPrivacyUrl(appId, config.app_info.locale || "en-US", config.app_info.privacy_policy_url);
+    ok(`Privacy URL set`);
+  }
+
+  // 2) Subscription groups + subscriptions
+  for (const g of (config.subscription_groups || [])) {
+    log(`Group: ${g.reference_name}`);
+    const groupId = await ensureGroup(appId, g.reference_name);
+    await upsertGroupLocalizations(groupId, g.localizations);
+
+    for (const productId of (g.product_ids || [])) {
+      const product = (config.products || []).find(p => p.product_id === productId);
+      if (!product) { warn(`product ${productId} not in products[] — skipping`); continue; }
+      log(`  Subscription: ${productId}`);
+      const subId = await ensureSubscription(groupId, productId, product.reference_name, product.subscription_period);
+      await upsertSubLocalizations(subId, product.localizations);
+      try {
+        const changed = await setSubAvailability(subId, allTerritories);
+        ok(`  Availability: ${changed ? "set all territories" : "already at all territories"}`);
+      } catch (e) { warn(`  Availability: ${e.message}`); }
+      try {
+        const posted = await setSubPrices(subId, product.base_price_usd, product.local_prices || {});
+        ok(`  Equalize prices: ${posted} territories @ $${product.base_price_usd} USD base`);
+      } catch (e) { warn(`  Equalize: ${e.message}`); }
+      if (product.intro_offer) {
+        try {
+          const created = await upsertSubIntroOffer(subId, product.intro_offer);
+          if (created) ok(`  Intro offer: ${product.intro_offer.duration} ${product.intro_offer.mode}`);
+        } catch (e) { warn(`  Intro offer: ${e.message}`); }
+      }
+      const shot = resolveScreenshot(config, productId);
+      if (shot) {
+        try {
+          await fs.access(shot);
+          await uploadReviewScreenshotForSub(subId, shot);
+          ok(`  Review screenshot uploaded (${path.basename(shot)})`);
+        } catch (e) { warn(`  Review screenshot skipped: ${e.message}`); }
+      }
+    }
+  }
+
+  // 3) Non-subscription IAPs
+  const groupedPids = new Set((config.subscription_groups || []).flatMap(g => g.product_ids || []));
+  const nonSub = (config.products || []).filter(p => p.type !== "subscription" && !groupedPids.has(p.product_id));
+  for (const product of nonSub) {
+    log(`IAP: ${product.product_id} (${product.type})`);
+    const iapId = await ensureIap(appId, product.product_id, product.reference_name, product.type);
+    await upsertIapLocalizations(iapId, product.localizations);
+    try {
+      const changed = await setIapAvailability(iapId, allTerritories);
+      ok(`Availability: ${changed ? "set all territories" : "already at all territories"}`);
+    } catch (e) { warn(`Availability: ${e.message}`); }
+    try {
+      const n = await setIapPriceSchedule(iapId, product.base_price_usd, product.local_prices || {});
+      ok(`Price schedule @ $${product.base_price_usd} USD (${n} manual prices)`);
+    }
+    catch (e) { warn(`Price schedule: ${e.message}`); }
+    const shot = resolveScreenshot(config, product.product_id);
+    if (shot) {
+      try {
+        await fs.access(shot);
+        await uploadReviewScreenshotForIap(iapId, shot);
+        ok(`Review screenshot uploaded (${path.basename(shot)})`);
+      } catch (e) { warn(`Review screenshot skipped: ${e.message}`); }
+    }
+  }
+
+  log(`Done.`);
+}
+
+main().catch(e => { console.error(`push failed: ${e.message}`); process.exit(1); });

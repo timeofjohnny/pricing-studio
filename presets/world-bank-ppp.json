@@ -1,0 +1,1861 @@
+{
+  "name": "World Bank PPP (raw)",
+  "description": "WB PA.NUS.PPP / PA.NUS.FCRF (latest available) with iosdevmax fallback for 20 countries WB doesn't cover (microstates, sanctioned, Taiwan).",
+  "countries": [
+    {
+      "country": "CAN",
+      "iso2": "CA",
+      "name_ru": "Канада",
+      "name_en": "Canada",
+      "currency": "CAD",
+      "region": "США и Канада"
+    },
+    {
+      "country": "USA",
+      "iso2": "US",
+      "name_ru": "США",
+      "name_en": "United States",
+      "currency": "USD",
+      "region": "США и Канада"
+    },
+    {
+      "country": "AUT",
+      "iso2": "AT",
+      "name_ru": "Австрия",
+      "name_en": "Austria",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "ALB",
+      "iso2": "AL",
+      "name_ru": "Албания",
+      "name_en": "Albania",
+      "currency": "USD",
+      "region": "Европа"
+    },
+    {
+      "country": "BLR",
+      "iso2": "BY",
+      "name_ru": "Беларусь",
+      "name_en": "Belarus",
+      "currency": "USD",
+      "region": "Европа"
+    },
+    {
+      "country": "BEL",
+      "iso2": "BE",
+      "name_ru": "Бельгия",
+      "name_en": "Belgium",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "BGR",
+      "iso2": "BG",
+      "name_ru": "Болгария",
+      "name_en": "Bulgaria",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "BIH",
+      "iso2": "BA",
+      "name_ru": "Босния и Герцеговина",
+      "name_en": "Bosnia and Herzegovina",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "GBR",
+      "iso2": "GB",
+      "name_ru": "Великобритания",
+      "name_en": "United Kingdom",
+      "currency": "GBP",
+      "region": "Европа"
+    },
+    {
+      "country": "HUN",
+      "iso2": "HU",
+      "name_ru": "Венгрия",
+      "name_en": "Hungary",
+      "currency": "HUF",
+      "region": "Европа"
+    },
+    {
+      "country": "DEU",
+      "iso2": "DE",
+      "name_ru": "Германия",
+      "name_en": "Germany",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "GRC",
+      "iso2": "GR",
+      "name_ru": "Греция",
+      "name_en": "Greece",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "DNK",
+      "iso2": "DK",
+      "name_ru": "Дания",
+      "name_en": "Denmark",
+      "currency": "DKK",
+      "region": "Европа"
+    },
+    {
+      "country": "IRL",
+      "iso2": "IE",
+      "name_ru": "Ирландия",
+      "name_en": "Ireland",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "ISL",
+      "iso2": "IS",
+      "name_ru": "Исландия",
+      "name_en": "Iceland",
+      "currency": "USD",
+      "region": "Европа"
+    },
+    {
+      "country": "ESP",
+      "iso2": "ES",
+      "name_ru": "Испания",
+      "name_en": "Spain",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "ITA",
+      "iso2": "IT",
+      "name_ru": "Италия",
+      "name_en": "Italy",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "CYP",
+      "iso2": "CY",
+      "name_ru": "Кипр",
+      "name_en": "Cyprus",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "XKS",
+      "iso2": "XK",
+      "name_ru": "Косово",
+      "name_en": "Kosovo",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "LVA",
+      "iso2": "LV",
+      "name_ru": "Латвия",
+      "name_en": "Latvia",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "LTU",
+      "iso2": "LT",
+      "name_ru": "Литва",
+      "name_en": "Lithuania",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "LUX",
+      "iso2": "LU",
+      "name_ru": "Люксембург",
+      "name_en": "Luxembourg",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "MLT",
+      "iso2": "MT",
+      "name_ru": "Мальта",
+      "name_en": "Malta",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "MDA",
+      "iso2": "MD",
+      "name_ru": "Молдавия",
+      "name_en": "Moldova",
+      "currency": "USD",
+      "region": "Европа"
+    },
+    {
+      "country": "NLD",
+      "iso2": "NL",
+      "name_ru": "Нидерланды",
+      "name_en": "Netherlands",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "NOR",
+      "iso2": "NO",
+      "name_ru": "Норвегия",
+      "name_en": "Norway",
+      "currency": "NOK",
+      "region": "Европа"
+    },
+    {
+      "country": "POL",
+      "iso2": "PL",
+      "name_ru": "Польша",
+      "name_en": "Poland",
+      "currency": "PLN",
+      "region": "Европа"
+    },
+    {
+      "country": "PRT",
+      "iso2": "PT",
+      "name_ru": "Португалия",
+      "name_en": "Portugal",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "RUS",
+      "iso2": "RU",
+      "name_ru": "Россия",
+      "name_en": "Russia",
+      "currency": "RUB",
+      "region": "Европа"
+    },
+    {
+      "country": "ROU",
+      "iso2": "RO",
+      "name_ru": "Румыния",
+      "name_en": "Romania",
+      "currency": "RON",
+      "region": "Европа"
+    },
+    {
+      "country": "MKD",
+      "iso2": "MK",
+      "name_ru": "Северная Македония",
+      "name_en": "North Macedonia",
+      "currency": "USD",
+      "region": "Европа"
+    },
+    {
+      "country": "SRB",
+      "iso2": "RS",
+      "name_ru": "Сербия",
+      "name_en": "Serbia",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "SVK",
+      "iso2": "SK",
+      "name_ru": "Словакия",
+      "name_en": "Slovakia",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "SVN",
+      "iso2": "SI",
+      "name_ru": "Словения",
+      "name_en": "Slovenia",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "TUR",
+      "iso2": "TR",
+      "name_ru": "Турция",
+      "name_en": "Turkey",
+      "currency": "TRY",
+      "region": "Европа"
+    },
+    {
+      "country": "UKR",
+      "iso2": "UA",
+      "name_ru": "Украина",
+      "name_en": "Ukraine",
+      "currency": "USD",
+      "region": "Европа"
+    },
+    {
+      "country": "FIN",
+      "iso2": "FI",
+      "name_ru": "Финляндия",
+      "name_en": "Finland",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "FRA",
+      "iso2": "FR",
+      "name_ru": "Франция",
+      "name_en": "France",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "HRV",
+      "iso2": "HR",
+      "name_ru": "Хорватия",
+      "name_en": "Croatia",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "MNE",
+      "iso2": "ME",
+      "name_ru": "Черногория",
+      "name_en": "Montenegro",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "CZE",
+      "iso2": "CZ",
+      "name_ru": "Чехия",
+      "name_en": "Czechia",
+      "currency": "CZK",
+      "region": "Европа"
+    },
+    {
+      "country": "CHE",
+      "iso2": "CH",
+      "name_ru": "Швейцария",
+      "name_en": "Switzerland",
+      "currency": "CHF",
+      "region": "Европа"
+    },
+    {
+      "country": "SWE",
+      "iso2": "SE",
+      "name_ru": "Швеция",
+      "name_en": "Sweden",
+      "currency": "SEK",
+      "region": "Европа"
+    },
+    {
+      "country": "EST",
+      "iso2": "EE",
+      "name_ru": "Эстония",
+      "name_en": "Estonia",
+      "currency": "EUR",
+      "region": "Европа"
+    },
+    {
+      "country": "AZE",
+      "iso2": "AZ",
+      "name_ru": "Азербайджан",
+      "name_en": "Azerbaijan",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "DZA",
+      "iso2": "DZ",
+      "name_ru": "Алжир",
+      "name_en": "Algeria",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "AGO",
+      "iso2": "AO",
+      "name_ru": "Ангола",
+      "name_en": "Angola",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "ARM",
+      "iso2": "AM",
+      "name_ru": "Армения",
+      "name_en": "Armenia",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "AFG",
+      "iso2": "AF",
+      "name_ru": "Афганистан",
+      "name_en": "Afghanistan",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "BHR",
+      "iso2": "BH",
+      "name_ru": "Бахрейн",
+      "name_en": "Bahrain",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "BEN",
+      "iso2": "BJ",
+      "name_ru": "Бенин",
+      "name_en": "Benin",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "BWA",
+      "iso2": "BW",
+      "name_ru": "Ботсвана",
+      "name_en": "Botswana",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "BFA",
+      "iso2": "BF",
+      "name_ru": "Буркина-Фасо",
+      "name_en": "Burkina Faso",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "GAB",
+      "iso2": "GA",
+      "name_ru": "Габон",
+      "name_en": "Gabon",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "GMB",
+      "iso2": "GM",
+      "name_ru": "Гамбия",
+      "name_en": "Gambia",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "GHA",
+      "iso2": "GH",
+      "name_ru": "Гана",
+      "name_en": "Ghana",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "GNB",
+      "iso2": "GW",
+      "name_ru": "Гвинея-Бисау",
+      "name_en": "Guinea-Bissau",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "GEO",
+      "iso2": "GE",
+      "name_ru": "Грузия",
+      "name_en": "Georgia",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "COD",
+      "iso2": "CD",
+      "name_ru": "Демократическая Республика Конго",
+      "name_en": "DR Congo",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "EGY",
+      "iso2": "EG",
+      "name_ru": "Египет",
+      "name_en": "Egypt",
+      "currency": "EGP",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "ZMB",
+      "iso2": "ZM",
+      "name_ru": "Замбия",
+      "name_en": "Zambia",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "ZWE",
+      "iso2": "ZW",
+      "name_ru": "Зимбабве",
+      "name_en": "Zimbabwe",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "ISR",
+      "iso2": "IL",
+      "name_ru": "Израиль",
+      "name_en": "Israel",
+      "currency": "ILS",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "IND",
+      "iso2": "IN",
+      "name_ru": "Индия",
+      "name_en": "India",
+      "currency": "INR",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "JOR",
+      "iso2": "JO",
+      "name_ru": "Иордания",
+      "name_en": "Jordan",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "IRQ",
+      "iso2": "IQ",
+      "name_ru": "Ирак",
+      "name_en": "Iraq",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "YEM",
+      "iso2": "YE",
+      "name_ru": "Йемен",
+      "name_en": "Yemen",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "CPV",
+      "iso2": "CV",
+      "name_ru": "Кабо-Верде",
+      "name_en": "Cape Verde",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "CMR",
+      "iso2": "CM",
+      "name_ru": "Камерун",
+      "name_en": "Cameroon",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "QAT",
+      "iso2": "QA",
+      "name_ru": "Катар",
+      "name_en": "Qatar",
+      "currency": "QAR",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "KEN",
+      "iso2": "KE",
+      "name_ru": "Кения",
+      "name_en": "Kenya",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "CIV",
+      "iso2": "CI",
+      "name_ru": "Кот-д’Ивуар",
+      "name_en": "Ivory Coast",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "KWT",
+      "iso2": "KW",
+      "name_ru": "Кувейт",
+      "name_en": "Kuwait",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "LBR",
+      "iso2": "LR",
+      "name_ru": "Либерия",
+      "name_en": "Liberia",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "LBN",
+      "iso2": "LB",
+      "name_ru": "Ливан",
+      "name_en": "Lebanon",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "LBY",
+      "iso2": "LY",
+      "name_ru": "Ливия",
+      "name_en": "Libya",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "MUS",
+      "iso2": "MU",
+      "name_ru": "Маврикий",
+      "name_en": "Mauritius",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "MRT",
+      "iso2": "MR",
+      "name_ru": "Мавритания",
+      "name_en": "Mauritania",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "MDG",
+      "iso2": "MG",
+      "name_ru": "Мадагаскар",
+      "name_en": "Madagascar",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "MWI",
+      "iso2": "MW",
+      "name_ru": "Малави",
+      "name_en": "Malawi",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "MLI",
+      "iso2": "ML",
+      "name_ru": "Мали",
+      "name_en": "Mali",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "MAR",
+      "iso2": "MA",
+      "name_ru": "Марокко",
+      "name_en": "Morocco",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "MOZ",
+      "iso2": "MZ",
+      "name_ru": "Мозамбик",
+      "name_en": "Mozambique",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "NAM",
+      "iso2": "NA",
+      "name_ru": "Намибия",
+      "name_en": "Namibia",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "NER",
+      "iso2": "NE",
+      "name_ru": "Нигер",
+      "name_en": "Niger",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "NGA",
+      "iso2": "NG",
+      "name_ru": "Нигерия",
+      "name_en": "Nigeria",
+      "currency": "NGN",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "ARE",
+      "iso2": "AE",
+      "name_ru": "Объединенные Арабские Эмираты",
+      "name_en": "United Arab Emirates",
+      "currency": "AED",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "OMN",
+      "iso2": "OM",
+      "name_ru": "Оман",
+      "name_en": "Oman",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "COG",
+      "iso2": "CG",
+      "name_ru": "Республика Конго",
+      "name_en": "Republic of the Congo",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "RWA",
+      "iso2": "RW",
+      "name_ru": "Руанда",
+      "name_en": "Rwanda",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "STP",
+      "iso2": "ST",
+      "name_ru": "Сан-Томе и Принсипи",
+      "name_en": "São Tomé and Príncipe",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "SAU",
+      "iso2": "SA",
+      "name_ru": "Саудовская Аравия",
+      "name_en": "Saudi Arabia",
+      "currency": "SAR",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "SYC",
+      "iso2": "SC",
+      "name_ru": "Сейшельские острова",
+      "name_en": "Seychelles",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "SEN",
+      "iso2": "SN",
+      "name_ru": "Сенегал",
+      "name_en": "Senegal",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "SLE",
+      "iso2": "SL",
+      "name_ru": "Сьерра-Леоне",
+      "name_en": "Sierra Leone",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "TZA",
+      "iso2": "TZ",
+      "name_ru": "Танзания",
+      "name_en": "Tanzania",
+      "currency": "TZS",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "TUN",
+      "iso2": "TN",
+      "name_ru": "Тунис",
+      "name_en": "Tunisia",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "UGA",
+      "iso2": "UG",
+      "name_ru": "Уганда",
+      "name_en": "Uganda",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "TCD",
+      "iso2": "TD",
+      "name_ru": "Чад",
+      "name_en": "Chad",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "SWZ",
+      "iso2": "SZ",
+      "name_ru": "Эсватини",
+      "name_en": "Eswatini",
+      "currency": "USD",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "ZAF",
+      "iso2": "ZA",
+      "name_ru": "ЮАР",
+      "name_en": "South Africa",
+      "currency": "ZAR",
+      "region": "Африка, Ближний Восток и Индия"
+    },
+    {
+      "country": "AIA",
+      "iso2": "AI",
+      "name_ru": "Ангилья",
+      "name_en": "Anguilla",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "ATG",
+      "iso2": "AG",
+      "name_ru": "Антигуа и Барбуда",
+      "name_en": "Antigua and Barbuda",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "ARG",
+      "iso2": "AR",
+      "name_ru": "Аргентина",
+      "name_en": "Argentina",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "BHS",
+      "iso2": "BS",
+      "name_ru": "Багамские острова",
+      "name_en": "Bahamas",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "BRB",
+      "iso2": "BB",
+      "name_ru": "Барбадос",
+      "name_en": "Barbados",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "BLZ",
+      "iso2": "BZ",
+      "name_ru": "Белиз",
+      "name_en": "Belize",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "BMU",
+      "iso2": "BM",
+      "name_ru": "Бермудские острова",
+      "name_en": "Bermuda",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "BOL",
+      "iso2": "BO",
+      "name_ru": "Боливия",
+      "name_en": "Bolivia",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "BRA",
+      "iso2": "BR",
+      "name_ru": "Бразилия",
+      "name_en": "Brazil",
+      "currency": "BRL",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "VGB",
+      "iso2": "VG",
+      "name_ru": "Британские Виргинские острова",
+      "name_en": "British Virgin Islands",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "VEN",
+      "iso2": "VE",
+      "name_ru": "Венесуэла",
+      "name_en": "Venezuela",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "GUY",
+      "iso2": "GY",
+      "name_ru": "Гайана",
+      "name_en": "Guyana",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "GTM",
+      "iso2": "GT",
+      "name_ru": "Гватемала",
+      "name_en": "Guatemala",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "HND",
+      "iso2": "HN",
+      "name_ru": "Гондурас",
+      "name_en": "Honduras",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "GRD",
+      "iso2": "GD",
+      "name_ru": "Гренада",
+      "name_en": "Grenada",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "DMA",
+      "iso2": "DM",
+      "name_ru": "Доминика",
+      "name_en": "Dominica",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "DOM",
+      "iso2": "DO",
+      "name_ru": "Доминиканская Республика",
+      "name_en": "Dominican Republic",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "CYM",
+      "iso2": "KY",
+      "name_ru": "Каймановы острова",
+      "name_en": "Cayman Islands",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "COL",
+      "iso2": "CO",
+      "name_ru": "Колумбия",
+      "name_en": "Colombia",
+      "currency": "COP",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "CRI",
+      "iso2": "CR",
+      "name_ru": "Коста-Рика",
+      "name_en": "Costa Rica",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "MEX",
+      "iso2": "MX",
+      "name_ru": "Мексика",
+      "name_en": "Mexico",
+      "currency": "MXN",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "MSR",
+      "iso2": "MS",
+      "name_ru": "Монтсеррат",
+      "name_en": "Montserrat",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "NIC",
+      "iso2": "NI",
+      "name_ru": "Никарагуа",
+      "name_en": "Nicaragua",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "PAN",
+      "iso2": "PA",
+      "name_ru": "Панама",
+      "name_en": "Panama",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "PRY",
+      "iso2": "PY",
+      "name_ru": "Парагвай",
+      "name_en": "Paraguay",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "PER",
+      "iso2": "PE",
+      "name_ru": "Перу",
+      "name_en": "Peru",
+      "currency": "PEN",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "SLV",
+      "iso2": "SV",
+      "name_ru": "Сальвадор",
+      "name_en": "El Salvador",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "VCT",
+      "iso2": "VC",
+      "name_ru": "Сент-Винсент и Гренадины",
+      "name_en": "Saint Vincent and the Grenadines",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "KNA",
+      "iso2": "KN",
+      "name_ru": "Сент-Китс и Невис",
+      "name_en": "Saint Kitts and Nevis",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "LCA",
+      "iso2": "LC",
+      "name_ru": "Сент-Люсия",
+      "name_en": "Saint Lucia",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "SUR",
+      "iso2": "SR",
+      "name_ru": "Суринам",
+      "name_en": "Suriname",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "TCA",
+      "iso2": "TC",
+      "name_ru": "Теркс и Кайкос",
+      "name_en": "Turks and Caicos Islands",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "TTO",
+      "iso2": "TT",
+      "name_ru": "Тринидад и Тобаго",
+      "name_en": "Trinidad and Tobago",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "URY",
+      "iso2": "UY",
+      "name_ru": "Уругвай",
+      "name_en": "Uruguay",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "CHL",
+      "iso2": "CL",
+      "name_ru": "Чили",
+      "name_en": "Chile",
+      "currency": "CLP",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "ECU",
+      "iso2": "EC",
+      "name_ru": "Эквадор",
+      "name_en": "Ecuador",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "JAM",
+      "iso2": "JM",
+      "name_ru": "Ямайка",
+      "name_en": "Jamaica",
+      "currency": "USD",
+      "region": "Латинская Америка и страны Карибского бассейна"
+    },
+    {
+      "country": "AUS",
+      "iso2": "AU",
+      "name_ru": "Австралия",
+      "name_en": "Australia",
+      "currency": "AUD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "BRN",
+      "iso2": "BN",
+      "name_ru": "Бруней",
+      "name_en": "Brunei",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "BTN",
+      "iso2": "BT",
+      "name_ru": "Бутан",
+      "name_en": "Bhutan",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "VUT",
+      "iso2": "VU",
+      "name_ru": "Вануату",
+      "name_en": "Vanuatu",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "VNM",
+      "iso2": "VN",
+      "name_ru": "Вьетнам",
+      "name_en": "Vietnam",
+      "currency": "VND",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "HKG",
+      "iso2": "HK",
+      "name_ru": "Гонконг",
+      "name_en": "Hong Kong",
+      "currency": "HKD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "IDN",
+      "iso2": "ID",
+      "name_ru": "Индонезия",
+      "name_en": "Indonesia",
+      "currency": "IDR",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "KAZ",
+      "iso2": "KZ",
+      "name_ru": "Казахстан",
+      "name_en": "Kazakhstan",
+      "currency": "KZT",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "KHM",
+      "iso2": "KH",
+      "name_ru": "Камбоджа",
+      "name_en": "Cambodia",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "KGZ",
+      "iso2": "KG",
+      "name_ru": "Киргизия",
+      "name_en": "Kyrgyzstan",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "CHN",
+      "iso2": "CN",
+      "name_ru": "Китай континентальный",
+      "name_en": "China",
+      "currency": "CNY",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "LAO",
+      "iso2": "LA",
+      "name_ru": "Лаос",
+      "name_en": "Laos",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "MAC",
+      "iso2": "MO",
+      "name_ru": "Макао",
+      "name_en": "Macau",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "MYS",
+      "iso2": "MY",
+      "name_ru": "Малайзия",
+      "name_en": "Malaysia",
+      "currency": "MYR",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "MDV",
+      "iso2": "MV",
+      "name_ru": "Мальдивы",
+      "name_en": "Maldives",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "FSM",
+      "iso2": "FM",
+      "name_ru": "Микронезия",
+      "name_en": "Micronesia",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "MNG",
+      "iso2": "MN",
+      "name_ru": "Монголия",
+      "name_en": "Mongolia",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "MMR",
+      "iso2": "MM",
+      "name_ru": "Мьянма",
+      "name_en": "Myanmar",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "NRU",
+      "iso2": "NR",
+      "name_ru": "Науру",
+      "name_en": "Nauru",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "NPL",
+      "iso2": "NP",
+      "name_ru": "Непал",
+      "name_en": "Nepal",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "NZL",
+      "iso2": "NZ",
+      "name_ru": "Новая Зеландия",
+      "name_en": "New Zealand",
+      "currency": "NZD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "PAK",
+      "iso2": "PK",
+      "name_ru": "Пакистан",
+      "name_en": "Pakistan",
+      "currency": "PKR",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "PLW",
+      "iso2": "PW",
+      "name_ru": "Палау",
+      "name_en": "Palau",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "PNG",
+      "iso2": "PG",
+      "name_ru": "Папуа – Новая Гвинея",
+      "name_en": "Papua New Guinea",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "KOR",
+      "iso2": "KR",
+      "name_ru": "Республика Корея",
+      "name_en": "South Korea",
+      "currency": "KRW",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "SGP",
+      "iso2": "SG",
+      "name_ru": "Сингапур",
+      "name_en": "Singapore",
+      "currency": "SGD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "SLB",
+      "iso2": "SB",
+      "name_ru": "Соломоновы острова",
+      "name_en": "Solomon Islands",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "TJK",
+      "iso2": "TJ",
+      "name_ru": "Таджикистан",
+      "name_en": "Tajikistan",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "THA",
+      "iso2": "TH",
+      "name_ru": "Таиланд",
+      "name_en": "Thailand",
+      "currency": "THB",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "TWN",
+      "iso2": "TW",
+      "name_ru": "Тайвань",
+      "name_en": "Taiwan",
+      "currency": "TWD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "TON",
+      "iso2": "TO",
+      "name_ru": "Тонга",
+      "name_en": "Tonga",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "TKM",
+      "iso2": "TM",
+      "name_ru": "Туркменистан",
+      "name_en": "Turkmenistan",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "UZB",
+      "iso2": "UZ",
+      "name_ru": "Узбекистан",
+      "name_en": "Uzbekistan",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "FJI",
+      "iso2": "FJ",
+      "name_ru": "Фиджи",
+      "name_en": "Fiji",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "PHL",
+      "iso2": "PH",
+      "name_ru": "Филиппины",
+      "name_en": "Philippines",
+      "currency": "PHP",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "LKA",
+      "iso2": "LK",
+      "name_ru": "Шри-Ланка",
+      "name_en": "Sri Lanka",
+      "currency": "USD",
+      "region": "Азиатско-Тихоокеанский регион"
+    },
+    {
+      "country": "JPN",
+      "iso2": "JP",
+      "name_ru": "Япония",
+      "name_en": "Japan",
+      "currency": "JPY",
+      "region": "Азиатско-Тихоокеанский регион"
+    }
+  ],
+  "tiers": {
+    "1": [
+      "USA"
+    ],
+    "0.84": [
+      "CAN"
+    ],
+    "0.769": [
+      "AUT"
+    ],
+    "0.426": [
+      "ALB"
+    ],
+    "0.252": [
+      "BLR"
+    ],
+    "0.762": [
+      "BEL"
+    ],
+    "0.419": [
+      "BGR"
+    ],
+    "0.374": [
+      "BIH"
+    ],
+    "0.849": [
+      "GBR"
+    ],
+    "0.48": [
+      "HUN"
+    ],
+    "0.759": [
+      "DEU"
+    ],
+    "0.558": [
+      "GRC"
+    ],
+    "0.878": [
+      "DNK"
+    ],
+    "0.802": [
+      "IRL"
+    ],
+    "1.028": [
+      "ISL"
+    ],
+    "0.608": [
+      "ESP",
+      "QAT"
+    ],
+    "0.649": [
+      "ITA"
+    ],
+    "0.614": [
+      "CYP"
+    ],
+    "0.6": [
+      "XKS",
+      "AFG",
+      "COD",
+      "YEM",
+      "MRT",
+      "MWI",
+      "SLE",
+      "AIA",
+      "VGB",
+      "CYM",
+      "MSR",
+      "BTN",
+      "PLW",
+      "TON",
+      "TKM"
+    ],
+    "0.537": [
+      "LVA",
+      "SYC"
+    ],
+    "0.531": [
+      "LTU"
+    ],
+    "0.883": [
+      "LUX"
+    ],
+    "0.628": [
+      "MLT"
+    ],
+    "0.407": [
+      "MDA"
+    ],
+    "0.792": [
+      "NLD"
+    ],
+    "0.851": [
+      "NOR"
+    ],
+    "0.49": [
+      "POL"
+    ],
+    "0.559": [
+      "PRT"
+    ],
+    "0.314": [
+      "RUS"
+    ],
+    "0.409": [
+      "ROU"
+    ],
+    "0.344": [
+      "MKD"
+    ],
+    "0.417": [
+      "SRB"
+    ],
+    "0.543": [
+      "SVK"
+    ],
+    "0.596": [
+      "SVN"
+    ],
+    "0.352": [
+      "TUR"
+    ],
+    "0.291": [
+      "UKR"
+    ],
+    "0.816": [
+      "FIN"
+    ],
+    "0.737": [
+      "FRA"
+    ],
+    "0.485": [
+      "HRV"
+    ],
+    "0.389": [
+      "MNE"
+    ],
+    "0.552": [
+      "CZE"
+    ],
+    "1.105": [
+      "CHE"
+    ],
+    "0.803": [
+      "SWE"
+    ],
+    "0.624": [
+      "EST",
+      "KWT",
+      "JPN"
+    ],
+    "0.29": [
+      "AZE"
+    ],
+    "0.326": [
+      "DZA"
+    ],
+    "0.306": [
+      "AGO",
+      "MYS"
+    ],
+    "0.375": [
+      "ARM",
+      "BWA"
+    ],
+    "0.443": [
+      "BHR"
+    ],
+    "0.335": [
+      "BEN"
+    ],
+    "0.339": [
+      "BFA"
+    ],
+    "0.383": [
+      "GAB"
+    ],
+    "0.251": [
+      "GMB",
+      "NPL"
+    ],
+    "0.299": [
+      "GHA",
+      "IDN"
+    ],
+    "0.323": [
+      "GNB"
+    ],
+    "0.327": [
+      "GEO",
+      "CMR",
+      "NIC"
+    ],
+    "0.138": [
+      "EGY"
+    ],
+    "0.282": [
+      "ZMB"
+    ],
+    "0.003": [
+      "ZWE"
+    ],
+    "0.947": [
+      "ISR"
+    ],
+    "0.244": [
+      "IND"
+    ],
+    "0.427": [
+      "JOR"
+    ],
+    "0.42": [
+      "IRQ"
+    ],
+    "0.464": [
+      "CPV"
+    ],
+    "0.321": [
+      "KEN"
+    ],
+    "0.356": [
+      "CIV"
+    ],
+    "0.002": [
+      "LBR"
+    ],
+    "0.35": [
+      "LBN",
+      "SEN"
+    ],
+    "0.459": [
+      "LBY",
+      "ARG"
+    ],
+    "0.377": [
+      "MUS"
+    ],
+    "0.289": [
+      "MDG"
+    ],
+    "0.33": [
+      "MLI",
+      "KHM"
+    ],
+    "0.399": [
+      "MAR"
+    ],
+    "0.385": [
+      "MOZ"
+    ],
+    "0.378": [
+      "NAM"
+    ],
+    "0.359": [
+      "NER"
+    ],
+    "0.119": [
+      "NGA"
+    ],
+    "0.635": [
+      "ARE"
+    ],
+    "0.486": [
+      "OMN"
+    ],
+    "0.353": [
+      "COG",
+      "MNG"
+    ],
+    "0.269": [
+      "RWA"
+    ],
+    "0.563": [
+      "STP"
+    ],
+    "0.492": [
+      "SAU"
+    ],
+    "0.281": [
+      "TZA"
+    ],
+    "0.288": [
+      "TUN",
+      "VNM"
+    ],
+    "0.331": [
+      "UGA",
+      "SWZ"
+    ],
+    "0.351": [
+      "TCD"
+    ],
+    "0.405": [
+      "ZAF"
+    ],
+    "0.705": [
+      "ATG"
+    ],
+    "0.958": [
+      "BHS",
+      "FSM"
+    ],
+    "1.069": [
+      "BRB"
+    ],
+    "0.535": [
+      "BLZ"
+    ],
+    "1.15": [
+      "BMU"
+    ],
+    "0.343": [
+      "BOL"
+    ],
+    "0.462": [
+      "BRA",
+      "CHL"
+    ],
+    "0.3": [
+      "VEN",
+      "MMR",
+      "LKA"
+    ],
+    "0.37": [
+      "GUY"
+    ],
+    "0.428": [
+      "GTM"
+    ],
+    "0.458": [
+      "HND"
+    ],
+    "0.58": [
+      "GRD"
+    ],
+    "0.488": [
+      "DMA"
+    ],
+    "0.395": [
+      "DOM"
+    ],
+    "0.354": [
+      "COL"
+    ],
+    "0.598": [
+      "CRI"
+    ],
+    "0.542": [
+      "MEX"
+    ],
+    "0.463": [
+      "PAN"
+    ],
+    "0.346": [
+      "PRY",
+      "KAZ"
+    ],
+    "0.475": [
+      "PER"
+    ],
+    "0.421": [
+      "SLV"
+    ],
+    "0.541": [
+      "VCT"
+    ],
+    "0.688": [
+      "KNA"
+    ],
+    "0.514": [
+      "LCA"
+    ],
+    "0.319": [
+      "SUR"
+    ],
+    "0.988": [
+      "TCA"
+    ],
+    "0.516": [
+      "TTO"
+    ],
+    "0.656": [
+      "URY"
+    ],
+    "0.434": [
+      "ECU"
+    ],
+    "0.602": [
+      "JAM",
+      "SGP"
+    ],
+    "0.902": [
+      "AUS"
+    ],
+    "0.369": [
+      "BRN"
+    ],
+    "0.946": [
+      "VUT"
+    ],
+    "0.719": [
+      "HKG"
+    ],
+    "0.302": [
+      "KGZ"
+    ],
+    "0.491": [
+      "CHN"
+    ],
+    "0.217": [
+      "LAO"
+    ],
+    "0.567": [
+      "MAC"
+    ],
+    "0.511": [
+      "MDV"
+    ],
+    "0.967": [
+      "NRU"
+    ],
+    "0.886": [
+      "NZL"
+    ],
+    "0.24": [
+      "PAK"
+    ],
+    "0.617": [
+      "PNG"
+    ],
+    "0.594": [
+      "KOR"
+    ],
+    "0.723": [
+      "SLB"
+    ],
+    "0.248": [
+      "TJK"
+    ],
+    "0.297": [
+      "THA"
+    ],
+    "0.8": [
+      "TWN"
+    ],
+    "0.266": [
+      "UZB"
+    ],
+    "0.416": [
+      "FJI"
+    ],
+    "0.338": [
+      "PHL"
+    ]
+  }
+}

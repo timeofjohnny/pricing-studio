@@ -1,0 +1,2611 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Pricing Studio</title>
+<style>
+  :root {
+    --bg: #0F1729; --surface: #1E293B; --surface-2: #334155;
+    --text: #E2E8F0; --muted: #94A3B8; --border: #475569;
+    --accent: #F4483D; --accent-hover: #dd3a30;
+    --ok: #10B981; --warn: #F59E0B; --info: #3B82F6;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text);
+               font: 13px/1.45 -apple-system, BlinkMacSystemFont, "Inter", sans-serif; }
+  button { background: var(--surface-2); color: var(--text); border: 1px solid var(--border);
+           padding: 6px 12px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  button:hover { background: var(--border); }
+  button.primary { background: var(--accent); border-color: var(--accent); color: #fff; }
+  button.primary:hover { background: var(--accent-hover); }
+  button.danger { background: transparent; color: var(--accent); border-color: var(--accent); }
+  button.danger:hover { background: rgba(244, 72, 61, 0.1); }
+  button.ghost { background: transparent; border-color: transparent; color: var(--muted); }
+  button.ghost:hover { color: var(--text); background: var(--surface-2); }
+  button.tiny { padding: 3px 8px; font-size: 11px; }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  input, select, textarea { background: var(--bg); color: var(--text);
+           border: 1px solid var(--border); padding: 5px 8px; border-radius: 4px;
+           font-size: 12px; font-family: inherit; }
+  input:focus, select:focus, textarea:focus { outline: none; border-color: var(--info); }
+  textarea { font-family: inherit; min-height: 60px; resize: vertical; }
+  label { color: var(--muted); font-size: 11px; }
+
+  /* Header */
+  header { padding: 12px 20px; border-bottom: 1px solid var(--border);
+           display: flex; align-items: center; gap: 16px; background: var(--surface); }
+  header h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  header .stats { color: var(--muted); font-size: 12px; }
+  header .actions { margin-left: auto; display: flex; gap: 8px; }
+
+  /* Settings panel (Privacy + screenshot) */
+  .settings-panel { padding: 12px 20px; background: var(--surface);
+                    border-bottom: 1px solid var(--border);
+                    display: grid;
+                    grid-template-columns: minmax(280px, 1fr) minmax(420px, 1.4fr) auto;
+                    gap: 20px; align-items: start; }
+  .settings-panel .field { display: flex; gap: 8px; align-items: center; min-width: 0; }
+  .settings-panel .field.column { flex-direction: column; align-items: stretch; }
+  .settings-panel .field.column > label { margin-bottom: 4px; }
+  .settings-panel .field label { white-space: nowrap; min-width: 90px; }
+  .settings-panel .field input { flex: 1; min-width: 0; }
+  .settings-panel .field.column input,
+  .settings-panel .field.column select { width: 100%; }
+  .screenshot-zone { display: flex; gap: 12px; align-items: center; }
+  .screenshot-preview { width: 60px; height: 105px; background: var(--bg);
+                        border: 1px solid var(--border); border-radius: 4px;
+                        overflow: hidden; flex-shrink: 0; cursor: pointer;
+                        position: relative; transition: border-color 0.15s; }
+  .screenshot-preview:hover { border-color: var(--info); }
+  .screenshot-preview:hover::after {
+    content: "Click to replace"; position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    background: rgba(0,0,0,0.6); color: #fff; font-size: 10px; padding: 4px;
+    text-align: center; }
+  .screenshot-preview img { width: 100%; height: 100%; object-fit: cover; }
+  .screenshot-preview.empty { display: flex; align-items: center;
+    justify-content: center; color: var(--muted); font-size: 11px; text-align: center; }
+  .screenshot-info { flex: 1; font-size: 11px; color: var(--muted); }
+
+  /* Products panel */
+  .products-panel { padding: 12px 20px; background: var(--surface);
+                    border-bottom: 1px solid var(--border); }
+  .products-panel-header { display: flex; align-items: center;
+                           justify-content: space-between; margin-bottom: 10px; }
+  .products-panel-header .title { font-size: 12px; color: var(--muted); text-transform: uppercase;
+                                  letter-spacing: 0.5px; font-weight: 600; }
+  .products-grid { display: flex; gap: 12px; flex-wrap: wrap; }
+  .product-card { background: var(--bg); padding: 10px 12px; border-radius: 6px;
+                  border: 1px solid var(--border); min-width: 220px; flex: 1;
+                  max-width: 320px; cursor: pointer; transition: border-color 0.15s; }
+  .product-card:hover { border-color: var(--info); }
+  .product-card.editable { position: relative; }
+  .product-card .pid { font-size: 11px; color: var(--muted);
+                       font-family: ui-monospace, SF Mono, monospace; }
+  .product-card .name { font-weight: 600; font-size: 13px; margin: 2px 0 6px; }
+  .product-card .row { display: flex; gap: 8px; align-items: center;
+                       font-size: 11px; color: var(--muted); margin: 4px 0; }
+  .product-card input.base { width: 70px; }
+  .product-card input.base.dirty { border-color: var(--warn); background: rgba(245, 158, 11, 0.1); }
+  .product-card .footer { display: flex; gap: 6px; margin-top: 8px; }
+
+  /* Subscription group widget */
+  .group-card { background: var(--bg); padding: 10px 12px; border-radius: 6px;
+                border: 1px solid var(--border); margin-bottom: 8px; }
+  .group-card .header-row { display: flex; gap: 10px; align-items: center; }
+  .group-card .header-row strong { font-size: 13px; }
+  .group-card .row { display: flex; gap: 8px; align-items: center;
+                     font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .group-card .members { display: flex; gap: 4px; flex-wrap: wrap; }
+  .pill { display: inline-block; padding: 2px 8px; background: var(--surface-2);
+          border-radius: 10px; font-size: 11px; color: var(--text); }
+
+  /* Toolbar (filters) */
+  .toolbar { padding: 12px 20px; display: flex; gap: 12px; align-items: center;
+             flex-wrap: wrap; border-bottom: 1px solid var(--border); background: var(--surface); }
+  .toolbar input[type=number] { width: 80px; }
+  .toolbar .count { margin-left: auto; color: var(--muted); font-size: 12px; }
+
+  /* Pricing table.
+     `table-layout: fixed` is required so that explicit `<th style="width">` actually wins
+     over content size (otherwise drag-to-resize visually does nothing).
+     Default widths are frozen on first render via freezeNaturalWidths(). */
+  table#table.cols-frozen { table-layout: fixed; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { position: sticky; top: 0; background: var(--surface); z-index: 1; }
+  th { text-align: left; padding: 8px 10px; font-weight: 500; font-size: 11px;
+       text-transform: uppercase; letter-spacing: 0.4px; color: var(--muted);
+       border-bottom: 1px solid var(--border); cursor: pointer; user-select: none;
+       white-space: nowrap; position: relative; overflow: hidden; text-overflow: ellipsis; }
+  th.sortable:hover { color: var(--text); }
+  th .arrow { display: inline-block; width: 10px; opacity: 0.4; }
+  th.active .arrow { opacity: 1; }
+  /* Drag handle on right edge of each th for column-resize */
+  th .col-resize { position: absolute; top: 0; right: 0; width: 6px; height: 100%;
+                   cursor: col-resize; user-select: none; }
+  th .col-resize:hover, th .col-resize.active { background: var(--accent); opacity: 0.3; }
+  td { padding: 6px 10px; border-bottom: 1px solid var(--surface); white-space: nowrap;
+       overflow: hidden; text-overflow: ellipsis; }
+  tr:hover td { background: var(--surface); }
+  tr.selected td { background: rgba(244, 72, 61, 0.08); }
+  td.right { text-align: right; font-variant-numeric: tabular-nums; }
+  th.right { text-align: right; }
+  td.price-cell { cursor: pointer; }
+  td.price-cell:hover { background: rgba(244, 72, 61, 0.05); }
+  td.price-cell.diff { color: var(--accent); font-weight: 500; }
+  td.region { color: var(--muted); font-size: 11px; }
+  td.name-ru { font-weight: 500; }
+  td.name-en { color: var(--muted); font-size: 11px; }
+  input.coef { width: 72px; text-align: right; font-variant-numeric: tabular-nums; padding-right: 6px; }
+  input.coef.dirty { border-color: var(--warn); background: rgba(245, 158, 11, 0.08); }
+
+  /* Diff preview */
+  td.diff .old { color: var(--muted); text-decoration: line-through; font-size: 11px; }
+  td.diff .arrow { color: var(--muted); margin: 0 4px; }
+  td.diff .new { font-weight: 500; }
+  td.diff .new.up { color: var(--warn); }
+  td.diff .new.down { color: var(--ok); }
+  td.diff .pct { font-size: 10px; color: var(--muted); margin-left: 4px; }
+  td.diff .pct.up { color: var(--warn); }
+  td.diff .pct.down { color: var(--ok); }
+
+  /* Footer */
+  .footer { position: fixed; bottom: 0; left: 0; right: 0; background: var(--surface);
+            border-top: 1px solid var(--border); padding: 10px 20px;
+            display: flex; gap: 10px; align-items: center; z-index: 5; }
+  .footer .status { color: var(--muted); font-size: 12px; }
+  .footer .status.dirty { color: var(--warn); }
+  .footer .status.ok { color: var(--ok); }
+  .footer .status.err { color: var(--accent); }
+  .footer .right { margin-left: auto; display: flex; gap: 8px; }
+
+  /* Selection bar */
+  .selection-bar { background: rgba(244, 72, 61, 0.1); padding: 10px 20px;
+                   border-bottom: 1px solid var(--accent); display: none;
+                   align-items: center; gap: 10px; flex-wrap: wrap; }
+  .selection-bar.visible { display: flex; }
+
+  .tier-badge { display: inline-block; padding: 2px 6px; background: var(--surface-2);
+                border-radius: 3px; font-size: 11px; font-variant-numeric: tabular-nums; }
+
+  main { padding-bottom: 80px; }
+
+  /* Modal */
+  .modal-backdrop { position: fixed; inset: 0; background: rgba(0,0,0,0.6);
+                    display: none; align-items: center; justify-content: center;
+                    z-index: 100; }
+  .modal-backdrop.visible { display: flex; }
+  .modal { background: var(--bg); border: 1px solid var(--border); border-radius: 8px;
+           width: 90%; max-width: 700px; max-height: 88vh; overflow: auto;
+           padding: 0; box-shadow: 0 20px 50px rgba(0,0,0,0.6); }
+  .modal-header { padding: 14px 18px; border-bottom: 1px solid var(--border);
+                  display: flex; align-items: center; }
+  .modal-header h2 { margin: 0; font-size: 15px; font-weight: 600; }
+  .modal-header .close { margin-left: auto; }
+  .modal-body { padding: 16px 18px; }
+  .modal-body .field { margin-bottom: 14px; }
+  .modal-body .field label { display: block; margin-bottom: 4px; }
+  .modal-body .field input, .modal-body .field select, .modal-body .field textarea {
+    width: 100%; }
+  .modal-body .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-body .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 12px; }
+  .modal-footer { padding: 12px 18px; border-top: 1px solid var(--border);
+                  display: flex; gap: 8px; align-items: center; }
+  .modal-footer .right { margin-left: auto; display: flex; gap: 8px; }
+
+  /* Localization table inside modal */
+  .loc-table { width: 100%; border-collapse: collapse; margin-top: 8px; }
+  .loc-table th { padding: 6px 8px; text-align: left; font-size: 11px;
+                  text-transform: uppercase; color: var(--muted);
+                  border-bottom: 1px solid var(--border); }
+  .loc-table td { padding: 4px; }
+  .loc-table input, .loc-table textarea { width: 100%; }
+  .loc-table textarea { min-height: 42px; }
+  .loc-row-add { display: flex; gap: 8px; margin-top: 8px; align-items: center; }
+
+  /* Push modal: logs */
+  .push-logs { background: #0a0f1c; border: 1px solid var(--border); border-radius: 4px;
+               padding: 10px; font: 11px/1.5 ui-monospace, SF Mono, Menlo, monospace;
+               max-height: 400px; overflow: auto; white-space: pre-wrap; word-break: break-word;
+               color: #94a3b8; }
+  .push-logs .ok { color: var(--ok); }
+  .push-logs .warn { color: var(--warn); }
+  .push-logs .err { color: var(--accent); }
+
+  /* History list */
+  .history-list { max-height: 400px; overflow: auto; }
+  .history-item { padding: 8px 10px; border-bottom: 1px solid var(--border);
+                  display: flex; align-items: center; gap: 10px; }
+  .history-item .ts { font-family: ui-monospace, SF Mono, monospace; font-size: 11px;
+                      color: var(--muted); min-width: 160px; }
+  .history-item .meta { flex: 1; font-size: 11px; color: var(--muted); }
+
+  #app-switcher { background: var(--surface-2); color: var(--text);
+                  border: 1px solid var(--border); padding: 4px 8px;
+                  border-radius: 4px; font-size: 12px; max-width: 260px; }
+
+  /* Full-screen overlay (e.g. while fetching Apple tier catalog) */
+  .overlay { position: fixed; inset: 0; background: rgba(0, 0, 0, 0.75);
+             display: none; align-items: center; justify-content: center;
+             z-index: 300; backdrop-filter: blur(2px); }
+  .overlay.visible { display: flex; }
+  .overlay-card { background: var(--surface); padding: 30px 40px;
+                  border-radius: 12px; text-align: center; max-width: 400px;
+                  border: 1px solid var(--border); box-shadow: 0 20px 60px rgba(0,0,0,0.6); }
+  .overlay-card h3 { margin: 0 0 8px; font-size: 16px; }
+  .overlay-card p { margin: 0; color: var(--muted); font-size: 13px; }
+  .spinner { width: 36px; height: 36px; border: 3px solid var(--border);
+             border-top-color: var(--accent); border-radius: 50%;
+             animation: spin 0.8s linear infinite; margin: 0 auto 16px; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  /* Toast */
+  .toast-stack { position: fixed; top: 20px; right: 20px; z-index: 200;
+                 display: flex; flex-direction: column; gap: 8px; }
+  .toast { background: var(--surface-2); color: var(--text); padding: 10px 14px;
+           border-radius: 6px; box-shadow: 0 4px 12px rgba(0,0,0,0.4);
+           border-left: 3px solid var(--info); font-size: 12px;
+           max-width: 360px; }
+  .toast.ok { border-left-color: var(--ok); }
+  .toast.warn { border-left-color: var(--warn); }
+  .toast.err { border-left-color: var(--accent); }
+</style>
+</head>
+<body>
+
+<!-- ============== HEADER ============== -->
+<header>
+  <h1>Pricing Studio</h1>
+  <select id="app-switcher" title="Switch app config"></select>
+  <button id="btn-edit-app" class="tiny" title="Edit current app info">Edit info</button>
+  <button id="btn-new-app" class="tiny">+ New app</button>
+  <span class="stats" id="stats"></span>
+  <div class="actions">
+    <button id="btn-export" class="ghost" title="Download current pricing.json">Export</button>
+    <button id="btn-import" class="ghost" title="Upload pricing.json from disk">Import</button>
+    <input type="file" id="import-file" accept="application/json,.json" style="display:none" />
+    <button id="btn-history" class="ghost">History</button>
+    <button id="btn-pull-asc" class="ghost" title="Read products + localizations from App Store Connect into pricing.json">Pull from ASC</button>
+    <button id="btn-reset">Discard</button>
+    <button id="btn-push" class="danger">Push to ASC</button>
+    <button id="btn-save" class="primary" disabled>Save</button>
+  </div>
+</header>
+
+<!-- ============== APP SETTINGS ============== -->
+<div class="settings-panel">
+  <div class="field column">
+    <label>Privacy URL</label>
+    <input type="url" id="app-privacy-url" placeholder="https://example.com/privacy" />
+  </div>
+  <div class="field column">
+    <label>Pricing preset</label>
+    <div style="display:flex; gap:6px">
+      <select id="preset-select" style="flex:1; min-width:0">
+        <option value="">Loading presets…</option>
+      </select>
+      <button id="btn-apply-preset" class="ghost" title="Replace tiers with this preset">Apply</button>
+    </div>
+    <div style="display:flex; gap:6px; margin-top:4px; flex-wrap:wrap">
+      <button id="btn-save-preset" class="ghost tiny" title="Snapshot current tiers as a new preset">Save as preset…</button>
+      <button id="btn-update-preset" class="ghost tiny" title="Overwrite the selected preset with current tiers">Update preset</button>
+      <button id="btn-set-default-preset" class="ghost tiny" title="Use this preset for new apps">Set as default</button>
+      <button id="btn-delete-preset" class="danger tiny" title="Delete preset file">Delete</button>
+    </div>
+    <div id="preset-info" style="color:var(--muted); font-size:11px; margin-top:4px">Replaces per-country tiers from the selected preset.</div>
+  </div>
+  <div class="screenshot-zone">
+    <label>Review screenshot</label>
+    <div class="screenshot-preview" id="screenshot-preview" title="Click to replace">
+      <img id="screenshot-img" style="display:none" />
+      <span id="screenshot-placeholder" style="display:none">Click to upload</span>
+    </div>
+    <div class="screenshot-info" id="screenshot-info">—</div>
+    <input type="file" id="screenshot-file" accept="image/png,image/jpeg" style="display:none" />
+  </div>
+</div>
+
+<!-- ============== SUBSCRIPTION GROUPS ============== -->
+<div class="products-panel">
+  <div class="products-panel-header">
+    <div class="title">Subscription groups</div>
+    <button id="btn-add-group" class="tiny">+ Add group</button>
+  </div>
+  <div id="groups-list"></div>
+</div>
+
+<!-- ============== PRODUCTS ============== -->
+<div class="products-panel">
+  <div class="products-panel-header">
+    <div class="title">Products</div>
+    <button id="btn-add-product" class="tiny">+ Add product</button>
+  </div>
+  <div id="products-grid" class="products-grid"></div>
+</div>
+
+<!-- ============== PRICING TABLE ============== -->
+<div class="toolbar">
+  <label>Region:
+    <select id="filter-region"><option value="">All</option></select>
+  </label>
+  <label>Currency:
+    <select id="filter-currency"><option value="">All</option></select>
+  </label>
+  <label>Tier ≥ <input type="number" id="filter-coef-min" step="0.05" min="0" max="2" placeholder="any" /></label>
+  <label>Tier ≤ <input type="number" id="filter-coef-max" step="0.05" min="0" max="2" placeholder="any" /></label>
+  <label>Search: <input type="text" id="filter-text" placeholder="name or code" /></label>
+  <button id="btn-clear">Clear filters</button>
+  <span class="count" id="visible-count"></span>
+</div>
+
+<div class="selection-bar" id="selection-bar">
+  <span><b id="sel-count">0</b> selected</span>
+  <label>Set coefficient to
+    <input type="number" id="bulk-coef" step="0.05" min="0.1" max="2" />
+  </label>
+  <button id="btn-bulk-apply">Apply to selected</button>
+  <button id="btn-deselect" class="ghost">Deselect</button>
+</div>
+
+<main>
+<table id="table">
+  <thead>
+    <tr id="thead-row">
+      <th><input type="checkbox" id="select-all" /></th>
+      <th class="sortable" data-sort="region">Region <span class="arrow">↕</span></th>
+      <th class="sortable" data-sort="country">Code <span class="arrow">↕</span></th>
+      <th class="sortable" data-sort="name_ru">Страна <span class="arrow">↕</span></th>
+      <th class="sortable" data-sort="name_en">Country <span class="arrow">↕</span></th>
+      <th class="sortable" data-sort="currency">Cur <span class="arrow">↕</span></th>
+      <th class="sortable right" data-sort="fx_to_usd">1 USD = <span class="arrow">↕</span></th>
+      <th class="sortable right" data-sort="coefficient">Coef <span class="arrow">↕</span></th>
+      <!-- product columns injected by renderProductHeaders() -->
+    </tr>
+  </thead>
+  <tbody id="tbody"></tbody>
+</table>
+</main>
+
+<!-- ============== FOOTER ============== -->
+<div class="footer">
+  <span class="status" id="status">Loading…</span>
+  <div class="right">
+    <button id="btn-save2" class="primary" disabled>Save</button>
+  </div>
+</div>
+
+<!-- ============== MODALS ============== -->
+<div class="modal-backdrop" id="modal-product">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-product-title">Edit product</h2>
+      <button class="close ghost" data-close-modal="modal-product">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="grid-2">
+        <div class="field">
+          <label>Product ID</label>
+          <input type="text" id="mp-product-id" placeholder="com.example.app.weekly" />
+        </div>
+        <div class="field">
+          <label>Reference name</label>
+          <input type="text" id="mp-reference-name" placeholder="Pro Weekly" />
+        </div>
+      </div>
+      <div class="grid-3">
+        <div class="field">
+          <label>Type</label>
+          <select id="mp-type">
+            <option value="subscription">subscription (auto-renewing)</option>
+            <option value="NON_CONSUMABLE">NON_CONSUMABLE</option>
+            <option value="CONSUMABLE">CONSUMABLE</option>
+            <option value="NON_RENEWING_SUBSCRIPTION">NON_RENEWING_SUBSCRIPTION</option>
+          </select>
+        </div>
+        <div class="field" id="mp-period-field">
+          <label>Period</label>
+          <select id="mp-period">
+            <option value="ONE_WEEK">ONE_WEEK</option>
+            <option value="ONE_MONTH">ONE_MONTH</option>
+            <option value="TWO_MONTHS">TWO_MONTHS</option>
+            <option value="THREE_MONTHS">THREE_MONTHS</option>
+            <option value="SIX_MONTHS">SIX_MONTHS</option>
+            <option value="ONE_YEAR">ONE_YEAR</option>
+          </select>
+        </div>
+        <div class="field">
+          <label>Base price (USD)</label>
+          <input type="number" id="mp-base-price" step="0.50" min="0.50" />
+        </div>
+      </div>
+      <div class="field" id="mp-group-field">
+        <label>Subscription group</label>
+        <select id="mp-group">
+          <option value="">(none)</option>
+        </select>
+      </div>
+      <div class="field" id="mp-intro-field">
+        <label>Introductory offer (optional)</label>
+        <div class="grid-3">
+          <select id="mp-intro-mode">
+            <option value="">(none)</option>
+            <option value="FREE_TRIAL">FREE_TRIAL</option>
+            <option value="PAY_AS_YOU_GO">PAY_AS_YOU_GO</option>
+            <option value="PAY_UP_FRONT">PAY_UP_FRONT</option>
+          </select>
+          <select id="mp-intro-duration">
+            <option value="">(duration)</option>
+            <option value="THREE_DAYS">THREE_DAYS</option>
+            <option value="ONE_WEEK">ONE_WEEK</option>
+            <option value="TWO_WEEKS">TWO_WEEKS</option>
+            <option value="ONE_MONTH">ONE_MONTH</option>
+            <option value="TWO_MONTHS">TWO_MONTHS</option>
+            <option value="THREE_MONTHS">THREE_MONTHS</option>
+            <option value="SIX_MONTHS">SIX_MONTHS</option>
+            <option value="ONE_YEAR">ONE_YEAR</option>
+          </select>
+          <input type="number" id="mp-intro-periods" min="1" max="12" placeholder="Periods" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Review screenshot</label>
+        <div style="display:flex; gap:14px; align-items:center; margin-bottom:8px">
+          <label style="display:flex; gap:6px; align-items:center; cursor:pointer; color:var(--text); font-size:12px">
+            <input type="radio" name="mp-screenshot-mode" value="app" id="mp-ss-app" />
+            Use app default
+          </label>
+          <label style="display:flex; gap:6px; align-items:center; cursor:pointer; color:var(--text); font-size:12px">
+            <input type="radio" name="mp-screenshot-mode" value="custom" id="mp-ss-custom" />
+            Custom for this product
+          </label>
+        </div>
+        <div id="mp-ss-preview-wrap" style="display:flex; gap:12px; align-items:center">
+          <div class="screenshot-preview" id="mp-ss-preview" title="Click to upload">
+            <img id="mp-ss-img" style="display:none" />
+            <span id="mp-ss-placeholder">Click to upload</span>
+          </div>
+          <div class="screenshot-info" id="mp-ss-info">—</div>
+          <input type="file" id="mp-ss-file" accept="image/png,image/jpeg" style="display:none" />
+        </div>
+      </div>
+      <div class="field">
+        <label>Localizations</label>
+        <table class="loc-table">
+          <thead>
+            <tr><th style="width:80px">Locale</th><th>Display name</th><th>Description</th><th style="width:30px"></th></tr>
+          </thead>
+          <tbody id="mp-loc-tbody"></tbody>
+        </table>
+        <div class="loc-row-add">
+          <select id="mp-new-locale">
+            <option value="">+ Add locale…</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="danger" id="mp-delete" style="display:none">Delete product</button>
+      <div class="right">
+        <button class="ghost" data-close-modal="modal-product">Cancel</button>
+        <button class="primary" id="mp-save">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Group modal -->
+<div class="modal-backdrop" id="modal-group">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-group-title">Subscription group</h2>
+      <button class="close ghost" data-close-modal="modal-group">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Reference name (internal)</label>
+        <input type="text" id="mg-reference-name" />
+      </div>
+      <div class="field">
+        <label>Member subscriptions</label>
+        <div id="mg-members"></div>
+      </div>
+      <div class="field">
+        <label>Localizations (shown on App Store subscription management)</label>
+        <table class="loc-table">
+          <thead>
+            <tr><th style="width:80px">Locale</th><th>Name</th><th style="width:30px"></th></tr>
+          </thead>
+          <tbody id="mg-loc-tbody"></tbody>
+        </table>
+        <div class="loc-row-add">
+          <select id="mg-new-locale">
+            <option value="">+ Add locale…</option>
+          </select>
+        </div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="danger" id="mg-delete" style="display:none">Delete group</button>
+      <div class="right">
+        <button class="ghost" data-close-modal="modal-group">Cancel</button>
+        <button class="primary" id="mg-save">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- Push modal -->
+<div class="modal-backdrop" id="modal-push">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>Push to App Store Connect</h2>
+      <button class="close ghost" data-close-modal="modal-push" id="mp-push-close">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="push-warning">This will run <code>scripts/push_asc.mjs</code>:
+      apply Privacy URL, ensure subscription groups + products exist with localizations,
+      and bootstrap prices in App Store Connect. <b>Per-territory PPP prices</b>
+      from this UI are <b>not</b> pushed by this command — those need
+      a separate price-import step. Continue?</p>
+      <div class="push-logs" id="push-logs" style="display:none"></div>
+    </div>
+    <div class="modal-footer">
+      <div class="right">
+        <button class="ghost" data-close-modal="modal-push" id="push-cancel">Cancel</button>
+        <button class="primary" id="push-run">Push to App Store Connect</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== NEW APP WIZARD ============== -->
+<div class="modal-backdrop" id="modal-wizard">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>New app</h2>
+      <button class="close ghost" data-close-modal="modal-wizard">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="color:var(--muted); font-size:12px; margin-bottom:12px">
+        All fields are optional. You can fill them later, add products via <b>+ Add product</b>, or run <b>Pull from ASC</b>.
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>App name (internal)</label>
+          <input type="text" id="wz-name" placeholder="Card Scanner" />
+        </div>
+        <div class="field">
+          <label>Bundle ID</label>
+          <input type="text" id="wz-bundle-id" placeholder="com.example.app" />
+        </div>
+      </div>
+      <div class="grid-2">
+        <div class="field">
+          <label>App Store Connect App ID (numeric)</label>
+          <input type="text" id="wz-app-id" placeholder="e.g. 1234567890 — find in ASC URL" />
+        </div>
+        <div class="field">
+          <label>Base locale</label>
+          <select id="wz-locale"></select>
+        </div>
+      </div>
+      <div class="field">
+        <label>Privacy Policy URL</label>
+        <input type="url" id="wz-privacy" placeholder="https://example.com/privacy" />
+      </div>
+    </div>
+    <div class="modal-footer">
+      <div class="right">
+        <button class="ghost" data-close-modal="modal-wizard">Cancel</button>
+        <button class="primary" id="wz-create">Create app</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== APP INFO ============== -->
+<div class="modal-backdrop" id="modal-app-info">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>App info</h2>
+      <button class="close ghost" data-close-modal="modal-app-info">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="field">
+        <label>Bundle ID</label>
+        <input type="text" id="ai-bundle-id" />
+        <div style="color:var(--warn); font-size:11px; margin-top:4px">
+          ⚠️ Changing bundle_id will move <code>apps/&lt;old&gt;/</code> →
+          <code>apps/&lt;new&gt;/</code> and update pricing.json. In ASC the bundle
+          ID can never change after the app is created — only edit this if
+          you typed the wrong value before the first push.
+        </div>
+      </div>
+      <div class="field">
+        <label>ASC App ID (numeric — find in App Store Connect URL)</label>
+        <input type="text" id="ai-app-id" placeholder="e.g. 1234567890" />
+      </div>
+      <div class="field">
+        <label>Base locale (fallback for products without locale-specific data)</label>
+        <select id="ai-locale"></select>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="danger" id="ai-delete-app">Delete this app</button>
+      <div class="right">
+        <button class="ghost" data-close-modal="modal-app-info">Cancel</button>
+        <button class="primary" id="ai-save">Apply</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ============== HISTORY ============== -->
+<div class="modal-backdrop" id="modal-history">
+  <div class="modal">
+    <div class="modal-header">
+      <h2>History (last 30 snapshots)</h2>
+      <button class="close ghost" data-close-modal="modal-history">✕</button>
+    </div>
+    <div class="modal-body">
+      <div style="color:var(--muted); font-size:11px; margin-bottom:10px">
+        Server-side snapshot of pricing.json before every save / load / restore.
+        Click "Restore" to roll back.
+      </div>
+      <div class="history-list" id="history-list">Loading…</div>
+    </div>
+  </div>
+</div>
+
+<div class="modal-backdrop" id="modal-pull-asc">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <h2>Pull from App Store Connect</h2>
+      <button class="close ghost" data-close-modal="modal-pull-asc">✕</button>
+    </div>
+    <div class="modal-body">
+      <div id="pull-asc-summary" style="color:var(--muted); font-size:12px; margin-bottom:12px">
+        Read-only fetch of products, subscription groups, localizations, app-info privacy URL and per-country prices via the App Store Connect REST API. Tiers are rebuilt from actual ASC prices.
+      </div>
+      <div class="field" style="margin-bottom:12px">
+        <label>Select app from your ASC account</label>
+        <div style="display:flex; gap:8px">
+          <select id="pull-asc-app-id" style="flex:1">
+            <option value="">Loading apps from ASC API…</option>
+          </select>
+          <button id="pull-asc-preview" class="ghost">Preview diff</button>
+        </div>
+        <div id="pull-asc-app-id-hint" style="color:var(--muted); font-size:11px; margin-top:4px"></div>
+      </div>
+      <div id="pull-asc-diff" style="font-size:12px; line-height:1.5"></div>
+    </div>
+    <div class="modal-footer">
+      <button class="ghost" data-close-modal="modal-pull-asc">Cancel</button>
+      <button id="pull-asc-apply" class="primary" disabled>Apply (download)</button>
+    </div>
+  </div>
+</div>
+
+<div class="toast-stack" id="toast-stack"></div>
+
+<div class="overlay" id="loading-overlay">
+  <div class="overlay-card">
+    <div class="spinner"></div>
+    <h3 id="overlay-title">Loading Apple tier catalog…</h3>
+    <p id="overlay-message">First-time setup: fetching 800 tiers × 43 currencies from the App Store Connect API.<br>This takes ~30 seconds. Subsequent loads are instant.</p>
+  </div>
+</div>
+
+<script>
+// ===== Locale list (full Apple ASC supported locales, 40+) =====
+const APPLE_LOCALES = [
+  'ar-SA','ca','cs','da','de-DE','el','en-AU','en-CA','en-GB','en-US',
+  'es-ES','es-MX','fi','fr-CA','fr-FR','he','hi','hr','hu','id',
+  'it','ja','ko','ms','nl-NL','no','pl','pt-BR','pt-PT','ro',
+  'ru','sk','sv','th','tr','uk','vi','zh-Hans','zh-Hant',
+];
+const APPLE_LOCALE_NAMES = {
+  'ar-SA':'Arabic (Saudi Arabia)','ca':'Catalan','cs':'Czech','da':'Danish',
+  'de-DE':'German (Germany)','el':'Greek','en-AU':'English (Australia)',
+  'en-CA':'English (Canada)','en-GB':'English (UK)','en-US':'English (US)',
+  'es-ES':'Spanish (Spain)','es-MX':'Spanish (Mexico)','fi':'Finnish',
+  'fr-CA':'French (Canada)','fr-FR':'French (France)','he':'Hebrew','hi':'Hindi',
+  'hr':'Croatian','hu':'Hungarian','id':'Indonesian','it':'Italian','ja':'Japanese',
+  'ko':'Korean','ms':'Malay','nl-NL':'Dutch','no':'Norwegian','pl':'Polish',
+  'pt-BR':'Portuguese (Brazil)','pt-PT':'Portuguese (Portugal)','ro':'Romanian',
+  'ru':'Russian','sk':'Slovak','sv':'Swedish','th':'Thai','tr':'Turkish',
+  'uk':'Ukrainian','vi':'Vietnamese','zh-Hans':'Chinese (Simplified)',
+  'zh-Hant':'Chinese (Traditional)',
+};
+function localeOptions(selected) {
+  return APPLE_LOCALES.map(l =>
+    `<option value="${l}"${l === selected ? ' selected' : ''}>${l} — ${APPLE_LOCALE_NAMES[l] || l}</option>`).join('');
+}
+
+const REGION_ORDER = [
+  'США и Канада',
+  'Европа',
+  'Африка, Ближний Восток и Индия',
+  'Латинская Америка и страны Карибского бассейна',
+  'Азиатско-Тихоокеанский регион',
+];
+
+// ===== State =====
+const state = {
+  doc: null,
+  rows: [],
+  tiers: {},                     // Apple price-point catalog per currency (loaded once)
+  edits: new Map(),
+  priceEdits: new Map(),         // "<productKey>:<iso3>" -> local-currency amount (override)
+  productEdits: new Map(),       // pid -> partial product object (overlay)
+  productDeletes: new Set(),     // pid → pending delete
+  productAdds: [],               // new products (not yet saved)
+  groupEdits: new Map(),         // group_ref_name -> partial group
+  groupDeletes: new Set(),
+  groupAdds: [],
+  appInfoEdit: null,             // {privacy_policy_url}
+  screenshotPath: null,          // optional new path (after upload)
+  selected: new Set(),
+  sort: { key: 'region', dir: 1 },
+  filters: { region: '', currency: '', coefMin: null, coefMax: null, text: '' },
+  editingProductId: null,        // which product modal is editing
+  editingGroupName: null,        // which group modal is editing
+};
+
+// ===== Helpers =====
+function toast(msg, cls='') {
+  const el = document.createElement('div');
+  el.className = 'toast ' + cls;
+  el.textContent = msg;
+  document.getElementById('toast-stack').appendChild(el);
+  setTimeout(() => el.remove(), 5000);
+}
+
+function setStatus(msg, cls='') {
+  const s = document.getElementById('status');
+  s.textContent = msg;
+  s.className = 'status' + (cls ? ' ' + cls : '');
+}
+
+function showOverlay(title, message) {
+  const o = document.getElementById('loading-overlay');
+  if (title) document.getElementById('overlay-title').textContent = title;
+  if (message) document.getElementById('overlay-message').innerHTML = message;
+  o.classList.add('visible');
+}
+
+function hideOverlay() {
+  document.getElementById('loading-overlay').classList.remove('visible');
+}
+
+function effProducts() {
+  // Merge: original products + edits + adds, minus deletes
+  const base = (state.doc.products || []).map(p => {
+    const overlay = state.productEdits.get(p.product_id);
+    return overlay ? { ...p, ...overlay } : p;
+  }).filter(p => !state.productDeletes.has(p.product_id));
+  return [...base, ...state.productAdds];
+}
+
+function effGroups() {
+  const base = (state.doc.subscription_groups || []).map(g => {
+    const overlay = state.groupEdits.get(g.reference_name);
+    return overlay ? { ...g, ...overlay } : g;
+  }).filter(g => !state.groupDeletes.has(g.reference_name));
+  return [...base, ...state.groupAdds];
+}
+
+function effPrivacyUrl() {
+  return state.appInfoEdit?.privacy_policy_url ?? state.doc.app_info?.privacy_policy_url ?? '';
+}
+
+function totalDirty() {
+  return state.edits.size + state.priceEdits.size + state.productEdits.size + state.productDeletes.size
+       + state.productAdds.length + state.groupEdits.size + state.groupDeletes.size
+       + state.groupAdds.length + (state.appInfoEdit ? 1 : 0)
+       + (state.screenshotPath ? 1 : 0)
+       + (state.docFieldEdits ? Object.keys(state.docFieldEdits).length : 0);
+}
+
+function effBase(productId) {
+  const p = effProducts().find(x => x.product_id === productId);
+  return p ? Number(p.base_price_usd) : 0;
+}
+
+// Column key for a product = last segment of product_id after the final dot.
+// (e.g. com.example.app.weekly → "weekly"; com.example.pro_monthly → "pro_monthly")
+// Pricing rows store per-product columns under this key.
+function productSlug(productId) {
+  if (!productId) return '';
+  const idx = productId.lastIndexOf('.');
+  return idx >= 0 ? productId.slice(idx + 1) : productId;
+}
+
+function productKeys() {
+  return effProducts().map(p => productSlug(p.product_id));
+}
+
+function productIdForKey(key) {
+  for (const p of effProducts()) {
+    if (productSlug(p.product_id) === key) return p.product_id;
+  }
+  return null;
+}
+
+function productLabel(p) {
+  // Prefer en-US display name → en (any) → reference_name → slug.
+  const loc = p.localizations || {};
+  const enKey = Object.keys(loc).find(k => k.toLowerCase().startsWith('en'));
+  const dn = enKey && (loc[enKey].display_name || loc[enKey].name);
+  return dn || p.reference_name || productSlug(p.product_id);
+}
+
+// ===== Load =====
+async function load() {
+  // Load Apple tier catalog once (used by previewCell to snap).
+  // Server auto-runs fetch_apple_tiers.mjs if cache is missing — that takes ~2 min,
+  // so show a blocking overlay until tiers are ready.
+  if (Object.keys(state.tiers).length === 0) {
+    showOverlay();
+    try {
+      const tr = await fetch('/api/tiers');
+      state.tiers = await tr.json();
+      if (!state.tiers || Object.keys(state.tiers).length === 0) {
+        toast('Apple tier catalog unavailable — preview may differ from Save. Check .env (ASC_KEY_ID / ASC_ISSUER_ID / ASC_PRIVATE_KEY_PEM).', 'warn');
+      }
+    } catch {
+      toast('Failed to load Apple tier catalog — preview falls back to raw scale.', 'warn');
+    } finally {
+      hideOverlay();
+    }
+  }
+  const r = await fetch('/api/pricing');
+  state.doc = await r.json();
+  state.rows = [];
+  for (const region of REGION_ORDER) {
+    const rows = state.doc.pricing[region] || [];
+    for (const row of rows) state.rows.push({ ...row, region });
+  }
+  populateFilters();
+  renderSettings();
+  renderGroups();
+  renderProducts();
+  render();
+  setStatus(`Loaded ${state.rows.length} countries · last regenerated ${state.doc._last_regenerated}`, 'ok');
+}
+
+function populateFilters() {
+  const rSel = document.getElementById('filter-region');
+  rSel.innerHTML = '<option value="">All</option>' + REGION_ORDER.map(r => `<option value="${r}">${r}</option>`).join('');
+  const cSel = document.getElementById('filter-currency');
+  const currencies = [...new Set(state.rows.map(r => r.currency))].sort();
+  cSel.innerHTML = '<option value="">All</option>' + currencies.map(c => `<option>${c}</option>`).join('');
+}
+
+// ===== Settings (Privacy URL + screenshot) =====
+function renderSettings() {
+  const urlInput = document.getElementById('app-privacy-url');
+  urlInput.value = effPrivacyUrl();
+  urlInput.classList.toggle('dirty', !!state.appInfoEdit);
+  const screenshot = state.screenshotPath || state.doc.review_screenshot || '';
+  const img = document.getElementById('screenshot-img');
+  const placeholder = document.getElementById('screenshot-placeholder');
+  const preview = document.getElementById('screenshot-preview');
+  if (screenshot) {
+    img.src = '/files/' + encodeURIComponent(screenshot) + '?t=' + Date.now();
+    img.style.display = '';
+    placeholder.style.display = 'none';
+    preview.classList.remove('empty');
+    document.getElementById('screenshot-info').textContent = screenshot;
+  } else {
+    img.style.display = 'none';
+    placeholder.style.display = '';
+    preview.classList.add('empty');
+    document.getElementById('screenshot-info').textContent = '(none — click image)';
+  }
+  // Preset hint (default + active strategy) — repopulated whenever settings re-render.
+  updatePresetInfo();
+}
+
+// ===== Groups =====
+function renderGroups() {
+  const list = document.getElementById('groups-list');
+  list.innerHTML = '';
+  const groups = effGroups();
+  if (groups.length === 0) {
+    list.innerHTML = '<div style="color:var(--muted);font-size:11px">No subscription groups configured.</div>';
+    return;
+  }
+  for (const g of groups) {
+    const localeCount = Object.keys(g.localizations || {}).length;
+    const members = (g.product_ids || []).map(pid => `<span class="pill">${pid.split('.').pop()}</span>`).join(' ');
+    const dirty = state.groupEdits.has(g.reference_name) || state.groupAdds.some(x => x.reference_name === g.reference_name);
+    const card = document.createElement('div');
+    card.className = 'group-card';
+    card.innerHTML = `
+      <div class="header-row">
+        <strong>${g.reference_name}</strong>${dirty ? ' <span style="color:var(--warn);font-size:11px">●</span>' : ''}
+        <button class="ghost tiny" data-edit-group="${g.reference_name}">Edit</button>
+      </div>
+      <div class="row"><span>${localeCount} locale(s)</span></div>
+      <div class="row members">${members || '<span style="color:var(--muted)">no members</span>'}</div>
+    `;
+    list.appendChild(card);
+  }
+}
+
+// ===== Products =====
+function renderProducts() {
+  const grid = document.getElementById('products-grid');
+  grid.innerHTML = '';
+  const products = effProducts();
+  if (products.length === 0) {
+    grid.innerHTML = '<div style="color:var(--muted);font-size:11px">No products configured.</div>';
+    return;
+  }
+  for (const p of products) {
+    const pid = p.product_id;
+    const dirty = state.productEdits.has(pid) || state.productAdds.some(x => x.product_id === pid);
+    const periodLine = p.subscription_period
+      ? `<div class="row">Period: ${p.subscription_period}</div>`
+      : `<div class="row">Type: ${p.type}</div>`;
+    const introLine = p.intro_offer
+      ? `<div class="row">Trial: ${p.intro_offer.duration} ${p.intro_offer.mode} × ${p.intro_offer.periods || 1}</div>`
+      : `<div class="row">No intro offer</div>`;
+    const locCount = Object.keys(p.localizations || {}).length;
+    const ssLine = p.review_screenshot
+      ? `<div class="row">📷 Custom: ${p.review_screenshot}</div>`
+      : `<div class="row">📷 App default</div>`;
+    const card = document.createElement('div');
+    card.className = 'product-card editable';
+    card.dataset.editProduct = pid;
+    card.title = 'Click to edit';
+    card.innerHTML = `
+      <div class="pid">${pid}${dirty ? ' <span style="color:var(--warn)">●</span>' : ''}</div>
+      <div class="name">${p.reference_name}</div>
+      ${periodLine}
+      ${introLine}
+      <div class="row">${locCount} locale(s)</div>
+      ${ssLine}
+      <div class="row" data-no-bubble>
+        Base USD:
+        <input class="base" type="number" step="0.50" min="0.50" value="${p.base_price_usd}" data-pid="${pid}" />
+      </div>
+    `;
+    grid.appendChild(card);
+  }
+}
+
+// ===== Pricing table =====
+function visibleRows() {
+  const f = state.filters;
+  let rows = state.rows.filter(r => {
+    if (f.region && r.region !== f.region) return false;
+    if (f.currency && r.currency !== f.currency) return false;
+    const coef = state.edits.has(r.country) ? state.edits.get(r.country) : r.coefficient;
+    if (f.coefMin != null && coef < f.coefMin) return false;
+    if (f.coefMax != null && coef > f.coefMax) return false;
+    if (f.text) {
+      const t = f.text.toLowerCase();
+      if (!r.country.toLowerCase().includes(t) &&
+          !r.name_ru.toLowerCase().includes(t) &&
+          !(r.name_en || '').toLowerCase().includes(t)) return false;
+    }
+    return true;
+  });
+  const { key, dir } = state.sort;
+  const pKeys = productKeys();
+  const getVal = r => {
+    if (pKeys.includes(key)) return r[key]?.usd ?? 0;
+    if (key === 'region') return REGION_ORDER.indexOf(r.region);
+    if (key === 'coefficient') return state.edits.has(r.country) ? state.edits.get(r.country) : r.coefficient;
+    return r[key] ?? '';
+  };
+  rows.sort((a, b) => {
+    const va = getVal(a), vb = getVal(b);
+    return va < vb ? -1*dir : va > vb ? 1*dir : 0;
+  });
+  return rows;
+}
+
+function effCoef(r) {
+  return state.edits.has(r.country) ? state.edits.get(r.country) : (r.coefficient ?? 0);
+}
+
+
+const ZERO_DEC = new Set(['BHD','BIF','CLP','CVE','DJF','GNF','HUF','IDR','IRR','ISK','JPY','KHR','KMF','KRW','KZT','LAK','LYD','MGA','MNT','NGN','OMR','PYG','RWF','TND','TWD','UGX','UYI','VND','VUV','XAF','XCD','XOF','XPF']);
+
+function fmtPriceLocal(amount, currency) {
+  return ZERO_DEC.has(currency) ? `${Math.round(amount)} ${currency}` : `${amount.toFixed(2)} ${currency}`;
+}
+
+// While the user is actively typing in a row input, full render() destroys the
+// input node and steals focus. Defer until they blur, then run a single render.
+function deferRenderOnBlur(el) {
+  if (el.dataset.blurRenderScheduled) return;
+  el.dataset.blurRenderScheduled = '1';
+  el.addEventListener('blur', () => { delete el.dataset.blurRenderScheduled; render(); }, { once: true });
+}
+
+// Single source of truth for clearing every pending-edit collection. Called from
+// btn-reset, save success, app-switch, history/restore, import, preset apply,
+// wizard create, app-delete. Any new edit-tracking field MUST also reset here.
+function resetAllEdits() {
+  state.edits.clear();
+  state.priceEdits.clear();
+  state.productEdits.clear();
+  state.productDeletes.clear();
+  state.productAdds.length = 0;
+  state.groupEdits.clear();
+  state.groupDeletes.clear();
+  state.groupAdds.length = 0;
+  state.appInfoEdit = null;
+  state.screenshotPath = null;
+  state.docFieldEdits = null;
+  state.selected.clear();
+}
+
+// Same charm-priority logic as scripts/regen_pricing.mjs — keeps preview
+// values aligned with what Save will actually write.
+function _intTailPriority(value) {
+  const s = String(Math.round(value));
+  if (s.length >= 4 && s.endsWith("9999")) return 0;
+  if (s.length >= 3 && s.endsWith("999"))  return 0;
+  if (s.length >= 2 && s.endsWith("99"))   return 0;
+  if (s.length >= 4 && s.endsWith("9990")) return 1;
+  if (s.length >= 4 && s.endsWith("9900")) return 1;
+  if (s.length >= 3 && s.endsWith("990"))  return 1;
+  if (s.length >= 3 && s.endsWith("900"))  return 1;
+  if (s.endsWith("9"))                     return 2;
+  if (s.length >= 2 && s.endsWith("90"))   return 2;
+  return 4;
+}
+function charmPriority(price, currency) {
+  if (ZERO_DEC.has(currency)) return _intTailPriority(price);
+  const cents = Math.round((price - Math.floor(price)) * 100);
+  if (cents === 99) return 0;
+  if (cents === 95) return 1;
+  if (cents === 49) return 2;
+  if (cents === 79) return 3;
+  if (cents === 89 || cents === 29) return 3;
+  if (cents === 0) return _intTailPriority(price);
+  return 4;
+}
+function snapToTier(amount, currency) {
+  const tiers = state.tiers?.[currency];
+  if (!tiers || !tiers.length) {
+    return ZERO_DEC.has(currency) ? Math.round(amount) : Math.round(amount * 100) / 100;
+  }
+  const tol = Math.max(amount * 0.08, 0.01);
+  const near = tiers.filter(t => Math.abs(t - amount) <= tol);
+  if (!near.length) {
+    let best = tiers[0];
+    for (const t of tiers) if (Math.abs(t - amount) < Math.abs(best - amount)) best = t;
+    return best;
+  }
+  let best = near[0];
+  let bestKey = [charmPriority(best, currency), Math.abs(best - amount)];
+  for (const t of near) {
+    const k = [charmPriority(t, currency), Math.abs(t - amount)];
+    if (k[0] < bestKey[0] || (k[0] === bestKey[0] && k[1] < bestKey[1])) {
+      best = t; bestKey = k;
+    }
+  }
+  return best;
+}
+
+function previewCell(currentObj, productKey, r) {
+  if (!currentObj) return '';
+  const currLocal = currentObj.local;
+  const currUsd = currentObj.usd;
+  const oldCoef = r.coefficient;
+  const newCoef = effCoef(r);
+  const pid = productIdForKey(productKey);
+  const origP = (state.doc.products || []).find(x => x.product_id === pid);
+  const oldBase = origP?.base_price_usd ?? 0;
+  const newBase = pid ? effBase(pid) : oldBase;
+  if (Math.abs(newCoef - oldCoef) < 1e-9 && Math.abs(newBase - oldBase) < 1e-9) {
+    return currLocal;
+  }
+  const oldProd = oldBase * oldCoef;
+  const newProd = newBase * newCoef;
+  if (oldProd === 0) return currLocal;
+  const scale = newProd / oldProd;
+  const m = currLocal.match(/^([\d,.\s]+)\s*(\S+)$/);
+  if (!m) return currLocal;
+  const oldNum = parseFloat(m[1].replace(/[,\s]/g, ''));
+  const curr = m[2];
+  // Apply the same Apple-tier + charm snap that scripts/regen_pricing.mjs uses,
+  // so preview matches what Save will actually write.
+  const snapped = snapToTier(oldNum * scale, curr);
+  // If snap lands on the same price, there's nothing to preview — return plain cell.
+  if (Math.abs(snapped - oldNum) < 1e-6) return currLocal;
+  const newStr = ZERO_DEC.has(curr) ? `${Math.round(snapped)} ${curr}` : `${snapped.toFixed(2)} ${curr}`;
+  const pct = (snapped - oldNum) / oldNum * 100;
+  const dir = pct > 0 ? 'up' : pct < 0 ? 'down' : '';
+  return `<span class="old">${currLocal}</span><span class="arrow">→</span><span class="new ${dir}">${newStr}</span><span class="pct ${dir}">${pct >= 0 ? '+' : ''}${pct.toFixed(1)}%</span>`;
+}
+
+function renderProductHeaders() {
+  const headRow = document.getElementById('thead-row');
+  // Remove previous product <th>s (everything with data-product-col attr)
+  headRow.querySelectorAll('th[data-product-col]').forEach(el => el.remove());
+  const products = effProducts();
+  for (const p of products) {
+    const key = productSlug(p.product_id);
+    const label = productLabel(p);
+    const th = document.createElement('th');
+    th.className = 'sortable right';
+    th.dataset.sort = key;
+    th.dataset.productCol = key;
+    th.title = p.product_id;
+    th.innerHTML = `${label} <span class="arrow">↕</span>`;
+    headRow.appendChild(th);
+  }
+  // Add resize handles to every th (incl. the static ones)
+  attachResizeHandles();
+}
+
+// Resizable columns: drag the right edge of any <th> to change its width.
+// Widths are persisted to localStorage keyed by data-sort (or a fallback index).
+const COLW_STORAGE = 'pricing-col-widths-v1';
+function loadColWidths() {
+  try { return JSON.parse(localStorage.getItem(COLW_STORAGE) || '{}'); } catch { return {}; }
+}
+function saveColWidths(map) { localStorage.setItem(COLW_STORAGE, JSON.stringify(map)); }
+
+function attachResizeHandles() {
+  const headRow = document.getElementById('thead-row');
+  const table = document.getElementById('table');
+  if (!headRow || !table) return;
+  freezeNaturalWidths(table, headRow);
+  const stored = loadColWidths();
+  headRow.querySelectorAll('th').forEach((th, idx) => {
+    const key = th.dataset.sort || `_col${idx}`;
+    if (stored[key]) th.style.width = stored[key] + 'px';
+    if (th.querySelector('.col-resize')) return;
+    const handle = document.createElement('div');
+    handle.className = 'col-resize';
+    handle.addEventListener('mousedown', (e) => startColResize(e, th, key));
+    th.appendChild(handle);
+  });
+}
+
+// Switch the table to `table-layout: fixed` and freeze each column's current
+// (browser-computed) width — otherwise the table reshuffles widths on every render
+// and explicit drag widths get ignored. Done exactly once per page-load.
+let _widthsFrozen = false;
+function freezeNaturalWidths(table, headRow) {
+  if (_widthsFrozen) return;
+  // Measure current natural widths BEFORE switching layout mode.
+  const ths = [...headRow.querySelectorAll('th')];
+  const widths = ths.map(th => Math.ceil(th.getBoundingClientRect().width));
+  widths.forEach((w, i) => { if (w > 0) ths[i].style.width = w + 'px'; });
+  table.classList.add('cols-frozen');
+  _widthsFrozen = true;
+}
+
+function startColResize(e, th, key) {
+  e.preventDefault();
+  e.stopPropagation(); // don't trigger sort
+  const startX = e.clientX;
+  const startW = th.getBoundingClientRect().width;
+  const handle = e.target;
+  handle.classList.add('active');
+  function onMove(ev) {
+    const w = Math.max(40, Math.round(startW + (ev.clientX - startX)));
+    th.style.width = w + 'px';
+  }
+  function onUp() {
+    handle.classList.remove('active');
+    document.removeEventListener('mousemove', onMove);
+    document.removeEventListener('mouseup', onUp);
+    const stored = loadColWidths();
+    stored[key] = Math.round(th.getBoundingClientRect().width);
+    saveColWidths(stored);
+  }
+  document.addEventListener('mousemove', onMove);
+  document.addEventListener('mouseup', onUp);
+}
+
+function render() {
+  // Self-heal: drop edits that are NaN, ≤0, or match the stored coefficient in the
+  // rendered (2-decimal) precision. Guards against stale state from the older
+  // parseFloat bug AND precision mismatch (stored 0.909 vs typed "0.91").
+  for (const [cc, val] of [...state.edits.entries()]) {
+    const r = state.rows.find(x => x.country === cc);
+    if (!Number.isFinite(val) || val <= 0 ||
+        (r && val.toFixed(2) === r.coefficient.toFixed(2))) {
+      state.edits.delete(cc);
+    }
+  }
+  renderProductHeaders();
+  const rows = visibleRows();
+  document.getElementById('visible-count').textContent = `${rows.length} of ${state.rows.length} visible`;
+  document.getElementById('stats').textContent =
+    `${state.rows.length} countries · ${totalDirty()} unsaved edit(s)`;
+
+  const pKeys = productKeys();
+  const tbody = document.getElementById('tbody');
+  tbody.innerHTML = '';
+  for (const r of rows) {
+    const tr = document.createElement('tr');
+    if (state.selected.has(r.country)) tr.classList.add('selected');
+    const coef = effCoef(r);
+    const dirty = state.edits.has(r.country);
+
+    let priceCells = '';
+    for (const key of pKeys) {
+      const cell = r[key] || { usd: 0, local: '—' };
+      const editKey = `${key}:${r.country}`;
+      const edited = state.priceEdits.get(editKey);
+      const displayLocal = edited != null ? fmtPriceLocal(edited, r.currency) : previewCell(cell, key, r);
+      const dirtyClass = edited != null ? ' diff' : (displayLocal !== cell.local ? ' diff' : '');
+      priceCells += `<td class="right${dirtyClass} price-cell" data-product-key="${key}" data-cc="${r.country}" data-currency="${r.currency}" title="Click to override from Apple tier list">${displayLocal}</td>`;
+    }
+
+    tr.innerHTML = `
+      <td><input type="checkbox" data-cc="${r.country}" ${state.selected.has(r.country) ? 'checked' : ''} /></td>
+      <td class="region">${r.region}</td>
+      <td><span class="tier-badge">${r.country}</span></td>
+      <td class="name-ru">${r.name_ru}</td>
+      <td class="name-en">${r.name_en}</td>
+      <td>${r.currency}</td>
+      <td class="right">${Number(r.fx_to_usd ?? 0).toFixed(2)}</td>
+      <td class="right"><input class="coef ${dirty ? 'dirty' : ''}"
+            type="number" step="0.01" min="0.05" max="2"
+            value="${coef.toFixed(2)}" data-cc="${r.country}" /></td>
+      ${priceCells}
+    `;
+    tbody.appendChild(tr);
+  }
+  updateSelectionBar();
+  updateSaveButtons();
+}
+
+function updateSelectionBar() {
+  const bar = document.getElementById('selection-bar');
+  if (state.selected.size > 0) { bar.classList.add('visible'); document.getElementById('sel-count').textContent = state.selected.size; }
+  else bar.classList.remove('visible');
+}
+
+function updateSaveButtons() {
+  // Self-heal stale coef edits even outside of render() — covers the case where
+  // an edit was added before the latest tolerance fix and the user hasn't triggered
+  // a re-render since.
+  for (const [cc, val] of [...state.edits.entries()]) {
+    const r = state.rows.find(x => x.country === cc);
+    if (!Number.isFinite(val) || val <= 0 ||
+        (r && val.toFixed(2) === r.coefficient.toFixed(2))) {
+      state.edits.delete(cc);
+    }
+  }
+  const total = totalDirty();
+  const has = total > 0;
+  document.getElementById('btn-save').disabled = !has;
+  document.getElementById('btn-save2').disabled = !has;
+  if (!has) {
+    setStatus(state.doc?._last_regenerated
+      ? `Loaded ${state.rows.length} countries · last regenerated ${state.doc._last_regenerated}`
+      : 'No changes', 'ok');
+    return;
+  }
+  if (has) {
+    const parts = [];
+    if (state.edits.size) {
+      parts.push(`${state.edits.size} coef [${[...state.edits.keys()].join(', ')}]`);
+    }
+    if (state.priceEdits.size) parts.push(`${state.priceEdits.size} price [${[...state.priceEdits.keys()].join(', ')}]`);
+    if (state.productEdits.size) parts.push(`${state.productEdits.size} product edit`);
+    if (state.productAdds.length) parts.push(`${state.productAdds.length} added product`);
+    if (state.productDeletes.size) parts.push(`${state.productDeletes.size} deleted product`);
+    if (state.groupEdits.size) parts.push(`${state.groupEdits.size} group edit`);
+    if (state.groupAdds.length) parts.push(`${state.groupAdds.length} added group`);
+    if (state.groupDeletes.size) parts.push(`${state.groupDeletes.size} deleted group`);
+    if (state.appInfoEdit) parts.push('privacy URL');
+    if (state.screenshotPath) parts.push('screenshot');
+    if (state.docFieldEdits && Object.keys(state.docFieldEdits).length) parts.push(`${Object.keys(state.docFieldEdits).length} app field`);
+    setStatus(`${total} unsaved: ${parts.join(', ')}`, 'dirty');
+  }
+}
+
+// ===== Modal helpers =====
+function openModal(id) { document.getElementById(id).classList.add('visible'); }
+function closeModal(id) { document.getElementById(id).classList.remove('visible'); }
+
+function escapeHtml(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+document.addEventListener('click', e => {
+  if (e.target.matches('[data-close-modal]')) {
+    closeModal(e.target.dataset.closeModal);
+  }
+});
+
+// ===== Product modal =====
+function openProductModal(productId) {
+  state.editingProductId = productId;
+  let p = productId ? effProducts().find(x => x.product_id === productId) : null;
+  document.getElementById('modal-product-title').textContent = productId ? 'Edit product' : 'New product';
+  document.getElementById('mp-product-id').value = p?.product_id ?? '';
+  document.getElementById('mp-product-id').disabled = !!p;  // can't change ID of existing product
+  document.getElementById('mp-reference-name').value = p?.reference_name ?? '';
+  document.getElementById('mp-type').value = p?.type ?? 'subscription';
+  document.getElementById('mp-period').value = p?.subscription_period ?? 'ONE_MONTH';
+  document.getElementById('mp-base-price').value = p?.base_price_usd ?? 4.99;
+  document.getElementById('mp-intro-mode').value = p?.intro_offer?.mode ?? '';
+  document.getElementById('mp-intro-duration').value = p?.intro_offer?.duration ?? '';
+  document.getElementById('mp-intro-periods').value = p?.intro_offer?.periods ?? 1;
+
+  // Screenshot mode + path
+  const hasCustom = !!(p && p.review_screenshot);
+  document.getElementById('mp-ss-app').checked = !hasCustom;
+  document.getElementById('mp-ss-custom').checked = hasCustom;
+  state.modalScreenshot = hasCustom ? p.review_screenshot : null;
+  renderModalScreenshot();
+  // Group selector — only relevant for subscription type
+  const groupSel = document.getElementById('mp-group');
+  groupSel.innerHTML = '<option value="">(none)</option>' +
+    effGroups().map(g => `<option value="${g.reference_name}">${g.reference_name}</option>`).join('');
+  const currentGroup = effGroups().find(g => (g.product_ids || []).includes(productId));
+  groupSel.value = currentGroup?.reference_name ?? '';
+  toggleSubscriptionFields();
+  renderProductLocalizations(p?.localizations ?? { 'en-US': { display_name: '', description: '' } });
+  document.getElementById('mp-delete').style.display = p ? 'inline-block' : 'none';
+  openModal('modal-product');
+}
+
+function toggleSubscriptionFields() {
+  const isSub = document.getElementById('mp-type').value === 'subscription';
+  document.getElementById('mp-period-field').style.display = isSub ? '' : 'none';
+  document.getElementById('mp-intro-field').style.display = isSub ? '' : 'none';
+  document.getElementById('mp-group-field').style.display = isSub ? '' : 'none';
+}
+
+function renderModalScreenshot() {
+  const isCustom = document.getElementById('mp-ss-custom').checked;
+  const wrap = document.getElementById('mp-ss-preview-wrap');
+  wrap.style.display = isCustom ? 'flex' : 'none';
+  const path = state.modalScreenshot;
+  const img = document.getElementById('mp-ss-img');
+  const placeholder = document.getElementById('mp-ss-placeholder');
+  const preview = document.getElementById('mp-ss-preview');
+  const info = document.getElementById('mp-ss-info');
+  if (path) {
+    img.src = '/files/' + encodeURIComponent(path) + '?t=' + Date.now();
+    img.style.display = '';
+    placeholder.style.display = 'none';
+    preview.classList.remove('empty');
+    info.textContent = path;
+  } else {
+    img.style.display = 'none';
+    placeholder.style.display = '';
+    preview.classList.add('empty');
+    info.textContent = '(none — click image)';
+  }
+}
+
+document.getElementById('mp-ss-app').addEventListener('change', () => {
+  state.modalScreenshot = null;
+  renderModalScreenshot();
+});
+document.getElementById('mp-ss-custom').addEventListener('change', renderModalScreenshot);
+
+document.getElementById('mp-ss-preview').addEventListener('click', () => {
+  if (!document.getElementById('mp-ss-custom').checked) {
+    document.getElementById('mp-ss-custom').checked = true;
+    renderModalScreenshot();
+  }
+  document.getElementById('mp-ss-file').click();
+});
+
+document.getElementById('mp-ss-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  try {
+    const res = await fetch('/api/screenshot', { method: 'POST', body: fd });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'upload failed' }));
+      toast(`Upload failed: ${err.error}`, 'err');
+      return;
+    }
+    const data = await res.json();
+    state.modalScreenshot = data.path;
+    renderModalScreenshot();
+    toast(`Screenshot uploaded`, 'ok');
+  } catch (err) {
+    toast(`Upload failed: ${err.message}`, 'err');
+  }
+});
+
+function renderProductLocalizations(locs) {
+  const tbody = document.getElementById('mp-loc-tbody');
+  tbody.innerHTML = '';
+  for (const [locale, data] of Object.entries(locs)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><code>${locale}</code></td>
+      <td><input type="text" data-loc-field="display_name" data-locale="${locale}" value="${(data.display_name||'').replace(/"/g,'&quot;')}" maxlength="35" /></td>
+      <td><textarea data-loc-field="description" data-locale="${locale}" maxlength="55">${(data.description||'')}</textarea></td>
+      <td><button class="ghost tiny" data-remove-loc="${locale}">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+  }
+  // Repopulate the "+ Add locale" dropdown
+  const sel = document.getElementById('mp-new-locale');
+  const used = new Set(Object.keys(locs));
+  sel.innerHTML = '<option value="">+ Add locale…</option>' +
+    APPLE_LOCALES.filter(l => !used.has(l)).map(l => `<option value="${l}">${l}</option>`).join('');
+}
+
+function readProductLocalizations() {
+  const tbody = document.getElementById('mp-loc-tbody');
+  const locs = {};
+  for (const tr of tbody.querySelectorAll('tr')) {
+    const inputs = tr.querySelectorAll('[data-loc-field]');
+    if (!inputs.length) continue;
+    const locale = inputs[0].dataset.locale;
+    locs[locale] = {};
+    for (const el of inputs) {
+      locs[locale][el.dataset.locField || el.getAttribute('data-loc-field')] = el.value;
+    }
+  }
+  return locs;
+}
+
+document.getElementById('mp-type').addEventListener('change', toggleSubscriptionFields);
+
+document.getElementById('mp-new-locale').addEventListener('change', e => {
+  const locale = e.target.value;
+  if (!locale) return;
+  const current = readProductLocalizations();
+  current[locale] = { display_name: '', description: '' };
+  renderProductLocalizations(current);
+});
+
+document.addEventListener('click', e => {
+  if (e.target.matches('[data-remove-loc]')) {
+    const locale = e.target.dataset.removeLoc;
+    const current = readProductLocalizations();
+    delete current[locale];
+    renderProductLocalizations(current);
+  }
+});
+
+document.getElementById('mp-save').addEventListener('click', () => {
+  const pid = document.getElementById('mp-product-id').value.trim();
+  if (!pid) { toast('Product ID is required', 'err'); return; }
+  if (!/^[a-zA-Z0-9._-]+$/.test(pid)) { toast('Product ID must be alphanumeric / dots / dashes / underscores', 'err'); return; }
+  const refName = document.getElementById('mp-reference-name').value.trim();
+  if (!refName) { toast('Reference name is required', 'err'); return; }
+  const type = document.getElementById('mp-type').value;
+  const period = document.getElementById('mp-period').value;
+  const basePrice = parseFloat(document.getElementById('mp-base-price').value);
+  if (!Number.isFinite(basePrice) || basePrice <= 0) { toast('Base price must be > 0', 'err'); return; }
+  const introMode = document.getElementById('mp-intro-mode').value;
+  const introDuration = document.getElementById('mp-intro-duration').value;
+  const introPeriods = parseInt(document.getElementById('mp-intro-periods').value) || 1;
+  const group = document.getElementById('mp-group').value;
+
+  const locs = readProductLocalizations();
+  if (!locs['en-US']?.display_name) {
+    toast('en-US localization with display name is required', 'err'); return;
+  }
+
+  const product = {
+    product_id: pid,
+    reference_name: refName,
+    type,
+    base_price_usd: basePrice,
+    localizations: locs,
+  };
+  if (type === 'subscription') product.subscription_period = period;
+  if (type === 'subscription' && introMode && introDuration) {
+    product.intro_offer = { mode: introMode, duration: introDuration, periods: introPeriods };
+  }
+  // Per-product review screenshot (only if "custom" mode and a path is set)
+  const customSS = document.getElementById('mp-ss-custom').checked;
+  if (customSS && state.modalScreenshot) {
+    product.review_screenshot = state.modalScreenshot;
+  }
+
+  const existing = state.editingProductId;
+  if (existing) {
+    state.productEdits.set(existing, product);
+  } else {
+    // Add new
+    if (effProducts().some(p => p.product_id === pid)) {
+      toast(`Product ${pid} already exists`, 'err'); return;
+    }
+    state.productAdds.push(product);
+  }
+
+  // Manage subscription group membership
+  if (type === 'subscription') {
+    // Remove from any existing group first
+    for (const g of effGroups()) {
+      const memberIdx = (g.product_ids || []).indexOf(pid);
+      if (memberIdx !== -1 && g.reference_name !== group) {
+        const updated = { ...g, product_ids: g.product_ids.filter(p => p !== pid) };
+        if (state.groupAdds.find(x => x.reference_name === g.reference_name)) {
+          const idx = state.groupAdds.findIndex(x => x.reference_name === g.reference_name);
+          state.groupAdds[idx] = updated;
+        } else {
+          state.groupEdits.set(g.reference_name, updated);
+        }
+      }
+    }
+    if (group) {
+      const g = effGroups().find(x => x.reference_name === group);
+      if (g && !(g.product_ids || []).includes(pid)) {
+        const updated = { ...g, product_ids: [...(g.product_ids || []), pid] };
+        if (state.groupAdds.find(x => x.reference_name === group)) {
+          const idx = state.groupAdds.findIndex(x => x.reference_name === group);
+          state.groupAdds[idx] = updated;
+        } else {
+          state.groupEdits.set(group, updated);
+        }
+      }
+    }
+  }
+
+  closeModal('modal-product');
+  renderGroups();
+  renderProducts();
+  render();
+  toast(existing ? 'Product updated' : 'Product added', 'ok');
+});
+
+document.getElementById('mp-delete').addEventListener('click', () => {
+  const pid = state.editingProductId;
+  if (!pid) return;
+  if (!confirm(`Delete product ${pid}? It will be removed from ASC on next push.`)) return;
+  // If it was an add, just remove from adds
+  const addIdx = state.productAdds.findIndex(x => x.product_id === pid);
+  if (addIdx !== -1) state.productAdds.splice(addIdx, 1);
+  else state.productDeletes.add(pid);
+  state.productEdits.delete(pid);
+  // Remove from groups
+  for (const g of effGroups()) {
+    if ((g.product_ids || []).includes(pid)) {
+      const updated = { ...g, product_ids: g.product_ids.filter(p => p !== pid) };
+      state.groupEdits.set(g.reference_name, updated);
+    }
+  }
+  closeModal('modal-product');
+  renderGroups();
+  renderProducts();
+  render();
+  toast('Product marked for deletion', 'warn');
+});
+
+// ===== Group modal =====
+function openGroupModal(groupName) {
+  state.editingGroupName = groupName;
+  const g = groupName ? effGroups().find(x => x.reference_name === groupName) : null;
+  document.getElementById('modal-group-title').textContent = groupName ? 'Edit group' : 'New group';
+  document.getElementById('mg-reference-name').value = g?.reference_name ?? '';
+  // Members
+  const memberDiv = document.getElementById('mg-members');
+  if (g) {
+    memberDiv.innerHTML = (g.product_ids || []).map(pid =>
+      `<span class="pill">${pid}</span>`).join(' ') || '<span style="color:var(--muted);font-size:11px">no members yet</span>';
+  } else {
+    memberDiv.innerHTML = '<span style="color:var(--muted);font-size:11px">Assign products to this group from the product editor.</span>';
+  }
+  // Localizations
+  renderGroupLocalizations(g?.localizations ?? { 'en-US': { name: '' } });
+  document.getElementById('mg-delete').style.display = g ? 'inline-block' : 'none';
+  openModal('modal-group');
+}
+
+function renderGroupLocalizations(locs) {
+  const tbody = document.getElementById('mg-loc-tbody');
+  tbody.innerHTML = '';
+  for (const [locale, data] of Object.entries(locs)) {
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><code>${locale}</code></td>
+      <td><input type="text" data-mg-locale="${locale}" value="${(data.name||'').replace(/"/g,'&quot;')}" maxlength="35" /></td>
+      <td><button class="ghost tiny" data-remove-mg-loc="${locale}">✕</button></td>
+    `;
+    tbody.appendChild(tr);
+  }
+  const sel = document.getElementById('mg-new-locale');
+  const used = new Set(Object.keys(locs));
+  sel.innerHTML = '<option value="">+ Add locale…</option>' +
+    APPLE_LOCALES.filter(l => !used.has(l)).map(l => `<option value="${l}">${l}</option>`).join('');
+}
+
+function readGroupLocalizations() {
+  const tbody = document.getElementById('mg-loc-tbody');
+  const locs = {};
+  for (const tr of tbody.querySelectorAll('tr')) {
+    const input = tr.querySelector('[data-mg-locale]');
+    if (!input) continue;
+    locs[input.dataset.mgLocale] = { name: input.value };
+  }
+  return locs;
+}
+
+document.getElementById('mg-new-locale').addEventListener('change', e => {
+  const locale = e.target.value;
+  if (!locale) return;
+  const current = readGroupLocalizations();
+  current[locale] = { name: '' };
+  renderGroupLocalizations(current);
+});
+
+document.addEventListener('click', e => {
+  if (e.target.matches('[data-remove-mg-loc]')) {
+    const locale = e.target.dataset.removeMgLoc;
+    const current = readGroupLocalizations();
+    delete current[locale];
+    renderGroupLocalizations(current);
+  }
+});
+
+document.getElementById('mg-save').addEventListener('click', () => {
+  const name = document.getElementById('mg-reference-name').value.trim();
+  if (!name) { toast('Reference name is required', 'err'); return; }
+  const locs = readGroupLocalizations();
+  if (!locs['en-US']?.name) { toast('en-US name is required', 'err'); return; }
+
+  const original = state.editingGroupName;
+  if (original) {
+    const orig = effGroups().find(g => g.reference_name === original);
+    const updated = { ...(orig || {}), reference_name: name, localizations: locs };
+    state.groupEdits.set(original, updated);
+  } else {
+    if (effGroups().some(g => g.reference_name === name)) {
+      toast('Group already exists', 'err'); return;
+    }
+    state.groupAdds.push({ reference_name: name, localizations: locs, product_ids: [] });
+  }
+  closeModal('modal-group');
+  renderGroups();
+  toast('Group saved (unsaved)', 'ok');
+});
+
+document.getElementById('mg-delete').addEventListener('click', () => {
+  const name = state.editingGroupName;
+  if (!name) return;
+  if (!confirm(`Delete group "${name}"? Members will become groupless (you should re-assign them).`)) return;
+  state.groupDeletes.add(name);
+  state.groupEdits.delete(name);
+  closeModal('modal-group');
+  renderGroups();
+  toast('Group marked for deletion', 'warn');
+});
+
+// ===== Settings (Privacy URL) =====
+document.getElementById('app-privacy-url').addEventListener('input', e => {
+  const v = e.target.value.trim();
+  const orig = state.doc.app_info?.privacy_policy_url ?? '';
+  if (v === orig) { state.appInfoEdit = null; }
+  else state.appInfoEdit = { ...(state.doc.app_info || { locale: 'en-US' }), privacy_policy_url: v };
+  e.target.classList.toggle('dirty', !!state.appInfoEdit);
+  updateSaveButtons();
+});
+
+// ===== Screenshot upload — click on image area to replace =====
+document.getElementById('screenshot-preview').addEventListener('click', () => {
+  document.getElementById('screenshot-file').click();
+});
+document.getElementById('screenshot-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const fd = new FormData();
+  fd.append('file', file);
+  setStatus('Uploading screenshot…');
+  try {
+    const res = await fetch('/api/screenshot', { method: 'POST', body: fd });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({ error: 'upload failed' }));
+      toast(`Upload failed: ${err.error}`, 'err');
+      return;
+    }
+    const data = await res.json();
+    state.screenshotPath = data.path;
+    renderSettings();
+    updateSaveButtons();
+    toast(`Screenshot uploaded: ${data.path}`, 'ok');
+  } catch (e) {
+    toast(`Upload failed: ${e.message}`, 'err');
+  }
+});
+
+// ===== Inputs (coef, base, etc.) =====
+document.addEventListener('input', e => {
+  if (e.target.matches('input.coef')) {
+    const cc = e.target.dataset.cc;
+    const val = e.target.valueAsNumber;
+    if (!Number.isFinite(val) || val <= 0) return;
+    const r = state.rows.find(x => x.country === cc);
+    // Compare in the displayed precision (toFixed(2)): the input is rendered as a
+    // 2-decimal string but the stored coefficient often has more precision (e.g.
+    // 0.909 displayed as "0.91"). Re-typing/re-stepping the same displayed value
+    // counts as "no change"; stepping to a different 2-decimal value is an edit.
+    const displayedStored = r.coefficient.toFixed(2);
+    const displayedInput = val.toFixed(2);
+    if (displayedInput === displayedStored) state.edits.delete(cc);
+    else state.edits.set(cc, val);
+    // Coef edit invalidates any pending per-cell price overrides for this country —
+    // the coefficient is now authoritative and prices must recompute from it.
+    for (const k of [...state.priceEdits.keys()]) {
+      if (k.endsWith(':' + cc)) state.priceEdits.delete(k);
+    }
+    e.target.classList.toggle('dirty', state.edits.has(cc));
+    // Don't tear down the focused input — schedule a defer-on-blur render so
+    // the user can keep typing. Cell/preview deltas update on next render.
+    if (document.activeElement === e.target) { updateSaveButtons(); deferRenderOnBlur(e.target); }
+    else render();
+  }
+  if (e.target.matches('input.base')) {
+    const pid = e.target.dataset.pid;
+    const val = e.target.valueAsNumber;
+    if (!Number.isFinite(val) || val <= 0) return;
+    const orig = (state.doc.products || []).find(p => p.product_id === pid)?.base_price_usd;
+    if (orig != null && Math.abs(val - orig) < 1e-9) {
+      // Reset edit if matches original
+      if (state.productEdits.has(pid)) {
+        const e2 = state.productEdits.get(pid);
+        delete e2.base_price_usd;
+        if (Object.keys(e2).length === 0) state.productEdits.delete(pid);
+        else state.productEdits.set(pid, e2);
+      }
+    } else {
+      const cur = state.productEdits.get(pid) || {};
+      state.productEdits.set(pid, { ...cur, base_price_usd: val });
+    }
+    e.target.classList.toggle('dirty', state.productEdits.has(pid));
+    if (document.activeElement === e.target) { updateSaveButtons(); deferRenderOnBlur(e.target); }
+    else render();
+  }
+  if (e.target.matches('#filter-text, #filter-coef-min, #filter-coef-max')) {
+    state.filters.text = document.getElementById('filter-text').value;
+    state.filters.coefMin = parseFloat(document.getElementById('filter-coef-min').value) || null;
+    state.filters.coefMax = parseFloat(document.getElementById('filter-coef-max').value) || null;
+    render();
+  }
+});
+
+// ===== Change events (selects, checkboxes) =====
+document.addEventListener('change', e => {
+  if (e.target.matches('#filter-region')) { state.filters.region = e.target.value; render(); }
+  if (e.target.matches('#filter-currency')) { state.filters.currency = e.target.value; render(); }
+  if (e.target.matches('input[type=checkbox][data-cc]')) {
+    const cc = e.target.dataset.cc;
+    if (e.target.checked) state.selected.add(cc); else state.selected.delete(cc);
+    e.target.closest('tr').classList.toggle('selected', e.target.checked);
+    updateSelectionBar();
+  }
+  if (e.target.matches('#select-all')) {
+    const checked = e.target.checked;
+    for (const r of visibleRows()) {
+      if (checked) state.selected.add(r.country); else state.selected.delete(r.country);
+    }
+    render();
+  }
+});
+
+// ===== Price-cell click → inline dropdown of Apple tiers for that currency =====
+document.addEventListener('click', e => {
+  const cell = e.target.closest('td.price-cell');
+  if (!cell || cell.querySelector('select')) return; // already open
+  if (e.target.closest('.price-cell-clear')) return; // handled below
+  openPriceCellEditor(cell);
+});
+
+function openPriceCellEditor(cell) {
+  const productKey = cell.dataset.productKey;
+  const cc = cell.dataset.cc;
+  const currency = cell.dataset.currency;
+  const tiers = state.tiers[currency] || [];
+  if (!tiers.length) { toast(`No Apple tier list for ${currency} — preview catalog not loaded`, 'warn'); return; }
+  const editKey = `${productKey}:${cc}`;
+  const currentEdited = state.priceEdits.get(editKey);
+  const currentLocal = currentEdited != null ? currentEdited : parseFloat((cell.textContent.match(/[\d.,]+/) || ['0'])[0].replace(',', '.'));
+  // Build select
+  const wrap = document.createElement('div');
+  wrap.style.display = 'flex';
+  wrap.style.gap = '4px';
+  wrap.style.alignItems = 'center';
+  const sel = document.createElement('select');
+  sel.style.minWidth = '90px';
+  // Pick the closest tier as the initial selection
+  let bestIdx = 0, bestDelta = Infinity;
+  tiers.forEach((t, i) => {
+    const opt = document.createElement('option');
+    opt.value = String(t);
+    opt.textContent = fmtPriceLocal(t, currency);
+    sel.appendChild(opt);
+    const d = Math.abs(t - currentLocal);
+    if (d < bestDelta) { bestDelta = d; bestIdx = i; }
+  });
+  sel.selectedIndex = bestIdx;
+  const cancelBtn = document.createElement('button');
+  cancelBtn.textContent = '✕'; cancelBtn.className = 'ghost tiny'; cancelBtn.title = 'Cancel';
+  const clearBtn = document.createElement('button');
+  clearBtn.textContent = '↺'; clearBtn.className = 'ghost tiny price-cell-clear'; clearBtn.title = 'Reset to computed';
+  wrap.appendChild(sel); wrap.appendChild(clearBtn); wrap.appendChild(cancelBtn);
+  const originalHtml = cell.innerHTML;
+  cell.textContent = '';
+  cell.appendChild(wrap);
+  sel.focus();
+  function commit(amount) {
+    state.priceEdits.set(editKey, amount);
+    render();
+  }
+  sel.addEventListener('change', () => commit(parseFloat(sel.value)));
+  cancelBtn.addEventListener('click', (ev) => { ev.stopPropagation(); cell.innerHTML = originalHtml; });
+  clearBtn.addEventListener('click', (ev) => { ev.stopPropagation(); state.priceEdits.delete(editKey); render(); });
+}
+
+// ===== Click events (table sort, modal open buttons) =====
+document.addEventListener('click', e => {
+  if (e.target.matches('th.sortable, th.sortable *') && !e.target.classList.contains('col-resize')) {
+    const th = e.target.closest('th');
+    const key = th.dataset.sort;
+    if (state.sort.key === key) state.sort.dir *= -1;
+    else { state.sort.key = key; state.sort.dir = 1; }
+    document.querySelectorAll('th.sortable').forEach(t => t.classList.remove('active'));
+    th.classList.add('active');
+    render();
+  }
+  // Click anywhere on product card opens edit modal — but ignore clicks on inputs/buttons inside
+  const productCard = e.target.closest('[data-edit-product]');
+  if (productCard && !e.target.matches('input, button, [data-no-bubble], [data-no-bubble] *')) {
+    openProductModal(productCard.dataset.editProduct);
+    return;
+  }
+  if (e.target.matches('[data-edit-group]') || e.target.closest('[data-edit-group]') && !e.target.matches('input, button')) {
+    const target = e.target.closest('[data-edit-group]');
+    if (target) openGroupModal(target.dataset.editGroup);
+  }
+});
+
+document.getElementById('btn-add-product').addEventListener('click', () => openProductModal(null));
+document.getElementById('btn-add-group').addEventListener('click', () => openGroupModal(null));
+
+document.getElementById('btn-clear').addEventListener('click', () => {
+  state.filters = { region: '', currency: '', coefMin: null, coefMax: null, text: '' };
+  document.getElementById('filter-region').value = '';
+  document.getElementById('filter-currency').value = '';
+  document.getElementById('filter-coef-min').value = '';
+  document.getElementById('filter-coef-max').value = '';
+  document.getElementById('filter-text').value = '';
+  render();
+});
+
+document.getElementById('btn-bulk-apply').addEventListener('click', () => {
+  const val = parseFloat(document.getElementById('bulk-coef').value);
+  if (!Number.isFinite(val) || val <= 0) { toast('Invalid coefficient', 'err'); return; }
+  for (const cc of state.selected) state.edits.set(cc, val);
+  toast(`Applied coef=${val.toFixed(2)} to ${state.selected.size} countries`, 'ok');
+  render();
+});
+
+document.getElementById('btn-deselect').addEventListener('click', () => {
+  state.selected.clear(); render();
+});
+
+document.getElementById('btn-reset').addEventListener('click', () => {
+  if (totalDirty() && !confirm(`Discard ${totalDirty()} unsaved edits?`)) return;
+  resetAllEdits();
+  load();
+});
+
+// ===== Save =====
+async function save() {
+  if (totalDirty() === 0) return;
+  setStatus('Saving + running regen…');
+  document.getElementById('btn-save').disabled = true;
+  document.getElementById('btn-save2').disabled = true;
+
+  // Build resulting doc
+  const doc = JSON.parse(JSON.stringify(state.doc));
+
+  // app_info
+  if (state.appInfoEdit) doc.app_info = state.appInfoEdit;
+
+  // review_screenshot
+  if (state.screenshotPath) doc.review_screenshot = state.screenshotPath;
+
+  // Products: apply edits + adds, drop deletes
+  doc.products = effProducts();
+
+  // Subscription groups: apply edits + adds, drop deletes
+  doc.subscription_groups = effGroups();
+
+  // Coefficient edits → re-bucket country into its new tier. Tier keys are floats;
+  // an edit may match an existing key (with small tolerance) or create a brand-new bucket.
+  // Also: when coef changes for a country, clear any per-product local_prices override
+  // for that country so regen recomputes the cell from the new coef.
+  const tolerance = 1e-6;
+  for (const [cc, coef] of state.edits.entries()) {
+    for (const k of Object.keys(doc.tiers)) {
+      doc.tiers[k] = (doc.tiers[k] || []).filter(e =>
+        (typeof e === 'string' ? e : e.code) !== cc);
+    }
+    const matching = Object.keys(doc.tiers).find(k => Math.abs(parseFloat(k) - coef) < tolerance);
+    const targetKey = matching ?? String(coef);
+    (doc.tiers[targetKey] = doc.tiers[targetKey] || []).push(cc);
+    // Strip price override for this country across all products + drop any
+    // pending priceEdits — coef edit is authoritative.
+    for (const p of (doc.products || [])) {
+      if (p.local_prices && cc in p.local_prices) delete p.local_prices[cc];
+    }
+    for (const k of [...state.priceEdits.keys()]) {
+      if (k.endsWith(':' + cc)) state.priceEdits.delete(k);
+    }
+  }
+  for (const k of Object.keys(doc.tiers)) if (!doc.tiers[k].length) delete doc.tiers[k];
+
+  // Per-cell price overrides → write into product.local_prices[country].
+  // pidByKey resolves "weekly" → "com.example.app.weekly" so we update the right product.
+  if (state.priceEdits.size > 0) {
+    const pidByKey = {};
+    for (const p of doc.products) pidByKey[productSlug(p.product_id)] = p.product_id;
+    for (const [editKey, amount] of state.priceEdits.entries()) {
+      const [productKey, cc] = editKey.split(':');
+      const pid = pidByKey[productKey];
+      const product = doc.products.find(p => p.product_id === pid);
+      if (!product) continue;
+      const meta = state.rows.find(r => r.country === cc);
+      const currency = meta?.currency || '';
+      product.local_prices = product.local_prices || {};
+      product.local_prices[cc] = { amount, currency };
+    }
+  }
+
+  try {
+    const res = await fetch('/api/save', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        tiers: doc.tiers,
+        products: doc.products,
+        subscription_groups: doc.subscription_groups,
+        app_info: doc.app_info,
+        review_screenshot: doc.review_screenshot,
+        app_id: state.docFieldEdits?.app_id ?? doc.app_id,
+        bundle_id: state.docFieldEdits?.bundle_id ?? doc.bundle_id,
+      }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({error: 'Server error'}));
+      toast(`Error: ${err.error}`, 'err');
+      setStatus(`Error: ${err.error}`, 'err');
+      updateSaveButtons();
+      return;
+    }
+    state.doc = await res.json();
+    state.rows = [];
+    for (const region of REGION_ORDER) {
+      for (const row of (state.doc.pricing[region] || [])) {
+        state.rows.push({ ...row, region });
+      }
+    }
+    if (state.doc._unassigned?.length) {
+      toast(`Saved, but ${state.doc._unassigned.length} countries dropped (not in any tier): ${state.doc._unassigned.slice(0, 10).join(', ')}${state.doc._unassigned.length > 10 ? '…' : ''}`, 'warn');
+    }
+    resetAllEdits();
+    renderSettings();
+    renderGroups();
+    renderProducts();
+    render();
+    setStatus(`Saved · regen complete · last_regenerated ${state.doc._last_regenerated}`, 'ok');
+    toast('Saved successfully', 'ok');
+  } catch (e) {
+    toast(`Network error: ${e.message}`, 'err');
+    setStatus(`Error: ${e.message}`, 'err');
+    updateSaveButtons();
+  }
+}
+
+document.getElementById('btn-save').addEventListener('click', save);
+document.getElementById('btn-save2').addEventListener('click', save);
+
+// ===== Push to ASC =====
+document.getElementById('btn-push').addEventListener('click', () => {
+  document.getElementById('push-logs').style.display = 'none';
+  document.getElementById('push-logs').textContent = '';
+  document.getElementById('push-warning').style.display = '';
+  document.getElementById('push-run').textContent = 'Push to App Store Connect';
+  document.getElementById('push-run').disabled = false;
+  document.getElementById('push-cancel').style.display = '';
+  openModal('modal-push');
+});
+
+document.getElementById('push-run').addEventListener('click', async () => {
+  if (totalDirty() > 0) {
+    if (!confirm('You have unsaved changes. Save first or push current state?')) return;
+  }
+  const logs = document.getElementById('push-logs');
+  logs.style.display = 'block';
+  logs.textContent = '';
+  document.getElementById('push-warning').style.display = 'none';
+  document.getElementById('push-run').textContent = 'Running…';
+  document.getElementById('push-run').disabled = true;
+  document.getElementById('push-cancel').style.display = 'none';
+
+  try {
+    const res = await fetch('/api/push', { method: 'POST' });
+    const data = await res.json();
+    logs.textContent = data.output || data.error || '(no output)';
+    logs.scrollTop = logs.scrollHeight;
+    if (data.ok) {
+      toast('Push completed successfully', 'ok');
+      document.getElementById('push-run').textContent = '✓ Done';
+    } else {
+      toast(`Push failed: ${data.error || 'see logs'}`, 'err');
+      document.getElementById('push-run').textContent = '✗ Failed';
+    }
+  } catch (e) {
+    toast(`Push error: ${e.message}`, 'err');
+    document.getElementById('push-run').textContent = '✗ Network error';
+  }
+});
+
+// ============== App switcher ==============
+async function refreshAppSwitcher() {
+  try {
+    const r = await fetch('/api/apps');
+    const data = await r.json();
+    const sel = document.getElementById('app-switcher');
+    const active = data.active_bundle_id;
+    const apps = data.apps || [];
+    const items = apps.map(a => {
+      const sel_ = a.bundle_id === active ? ' selected' : '';
+      return `<option value="${a.bundle_id}"${sel_}>${a.bundle_id} (${a.product_count} products)</option>`;
+    });
+    if (items.length === 0) items.push(`<option value="">No apps saved yet</option>`);
+    sel.innerHTML = items.join('');
+  } catch (e) {
+    console.warn('app switcher refresh failed', e);
+  }
+}
+
+document.getElementById('app-switcher').addEventListener('change', async e => {
+  const bundleId = e.target.value;
+  if (!bundleId) return;
+  const active = state.doc.bundle_id;
+  if (bundleId === active) return;
+  if (totalDirty() > 0 && !confirm(`You have ${totalDirty()} unsaved edits. Discard and switch to ${bundleId}?`)) {
+    e.target.value = active;
+    return;
+  }
+  setStatus(`Loading ${bundleId}…`);
+  try {
+    const res = await fetch('/api/apps/load', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bundle_id: bundleId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      toast(`Load failed: ${err.error || 'unknown'}`, 'err');
+      return;
+    }
+    // Clear local state and reload
+    resetAllEdits();
+    await load();
+    refreshAppSwitcher();
+    toast(`Loaded ${bundleId}`, 'ok');
+  } catch (e) {
+    toast(`Network error: ${e.message}`, 'err');
+  }
+});
+
+// ============== Wizard (minimal — no products) ==============
+function collectWizard() {
+  return {
+    bundle_id: document.getElementById('wz-bundle-id').value.trim(),
+    app_id: document.getElementById('wz-app-id').value.trim(),
+    name: document.getElementById('wz-name').value.trim(),
+    base_locale: document.getElementById('wz-locale').value,
+    privacy_url: document.getElementById('wz-privacy').value.trim(),
+  };
+}
+
+document.getElementById('btn-new-app').addEventListener('click', () => {
+  document.getElementById('wz-name').value = '';
+  document.getElementById('wz-bundle-id').value = '';
+  document.getElementById('wz-app-id').value = '';
+  document.getElementById('wz-privacy').value = '';
+  document.getElementById('wz-locale').innerHTML = localeOptions('en-US');
+  openModal('modal-wizard');
+});
+
+document.getElementById('wz-create').addEventListener('click', async () => {
+  const data = collectWizard();
+  const btn = document.getElementById('wz-create');
+  // Validation: only format checks on non-empty values (everything is optional).
+  if (data.bundle_id && !/^[a-zA-Z0-9._-]+$/.test(data.bundle_id)) {
+    toast('Bundle ID format invalid', 'err'); return;
+  }
+  if (data.privacy_url && !/^https?:\/\//.test(data.privacy_url)) {
+    toast('Privacy URL must start with http(s)://', 'err'); return;
+  }
+  btn.disabled = true;
+  btn.textContent = 'Creating…';
+  try {
+    const res = await fetch('/api/apps/create', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(data),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      toast(`Create failed: ${err.error || 'unknown'}`, 'err');
+      btn.disabled = false; btn.textContent = 'Create app';
+      return;
+    }
+    state.doc = await res.json();
+    state.rows = [];
+    for (const region of REGION_ORDER) {
+      for (const row of (state.doc.pricing[region] || [])) state.rows.push({ ...row, region });
+    }
+    closeModal('modal-wizard');
+    populateFilters();
+    renderSettings();
+    renderGroups();
+    renderProducts();
+    render();
+    await refreshAppSwitcher();
+    toast(`Created app ${data.bundle_id || '(unnamed)'}`, 'ok');
+    setStatus(`New app loaded: ${data.bundle_id || '(unnamed)'}`, 'ok');
+    btn.disabled = false; btn.textContent = 'Create app';
+  } catch (e) {
+    toast(`Network error: ${e.message}`, 'err');
+    btn.disabled = false; btn.textContent = 'Create app';
+  }
+});
+
+// ============== History ==============
+document.getElementById('btn-history').addEventListener('click', async () => {
+  openModal('modal-history');
+  const list = document.getElementById('history-list');
+  list.innerHTML = 'Loading…';
+  try {
+    const r = await fetch('/api/history');
+    const snapshots = await r.json();
+    if (!snapshots.length) {
+      list.innerHTML = '<div style="color:var(--muted)">No snapshots yet (created on every save).</div>';
+      return;
+    }
+    list.innerHTML = snapshots.map(s => `
+      <div class="history-item">
+        <div class="ts">${s.timestamp.replace('T', ' ').slice(0, 19)}</div>
+        <div class="meta">${s.bundle_id || '?'} · ${s.product_count} products</div>
+        <button class="ghost tiny" data-restore="${s.filename}">Restore</button>
+      </div>
+    `).join('');
+  } catch (e) {
+    list.innerHTML = `<div style="color:var(--accent)">Failed: ${e.message}</div>`;
+  }
+});
+
+document.addEventListener('click', async e => {
+  if (e.target.matches('[data-restore]')) {
+    const filename = e.target.dataset.restore;
+    if (!confirm(`Restore snapshot ${filename}? Current state will be archived to history.`)) return;
+    e.target.disabled = true;
+    e.target.textContent = 'Restoring…';
+    try {
+      const res = await fetch('/api/history/restore', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ filename }),
+      });
+      if (!res.ok) {
+        const err = await res.json().catch(() => ({}));
+        toast(`Restore failed: ${err.error || 'unknown'}`, 'err');
+        e.target.disabled = false; e.target.textContent = 'Restore';
+        return;
+      }
+      resetAllEdits();
+      await load();
+      closeModal('modal-history');
+      toast(`Restored ${filename}`, 'ok');
+    } catch (err) {
+      toast(`Network error: ${err.message}`, 'err');
+      e.target.disabled = false; e.target.textContent = 'Restore';
+    }
+  }
+});
+
+// ============== Pull from ASC ==============
+async function loadAscApps(preselectId) {
+  const sel = document.getElementById('pull-asc-app-id');
+  const applyBtn = document.getElementById('pull-asc-apply');
+  applyBtn.disabled = true;
+  sel.innerHTML = '<option value="">Loading apps from ASC API…</option>';
+  try {
+    const r = await fetch('/api/asc-apps');
+    const data = await r.json();
+    if (!data.ok || !data.apps?.length) {
+      sel.innerHTML = `<option value="">${data.ok ? 'No apps found in ASC account' : 'ASC API call failed — check .env credentials'}</option>`;
+      return;
+    }
+    sel.innerHTML = data.apps.map(a =>
+      `<option value="${escapeHtml(a.app_id)}">${escapeHtml(a.name || a.bundle_id || a.app_id)} — ${escapeHtml(a.bundle_id)} (${escapeHtml(a.app_id)})</option>`
+    ).join('');
+    if (preselectId && data.apps.some(a => a.app_id === preselectId)) sel.value = preselectId;
+    applyBtn.disabled = !sel.value;
+  } catch (err) {
+    sel.innerHTML = `<option value="">Network error: ${escapeHtml(err.message)}</option>`;
+  }
+}
+
+// Re-enable Apply when user picks a different app
+document.addEventListener('change', e => {
+  if (e.target.id === 'pull-asc-app-id') {
+    document.getElementById('pull-asc-apply').disabled = !e.target.value;
+  }
+});
+
+// ============== Pricing presets ==============
+let presetsCache = []; // refreshed by refreshPresets()
+let defaultPresetSlug = null;
+
+async function refreshPresets() {
+  try {
+    const r = await fetch('/api/presets');
+    const data = await r.json();
+    presetsCache = data.presets || [];
+    defaultPresetSlug = data.default_slug || null;
+    const sel = document.getElementById('preset-select');
+    const prevValue = sel.value;
+    if (!presetsCache.length) {
+      sel.innerHTML = `<option value="">(no presets — create one)</option>`;
+    } else {
+      sel.innerHTML = presetsCache.map(p => {
+        const isDefault = p.slug === defaultPresetSlug ? ' ★' : '';
+        return `<option value="${escapeHtml(p.slug)}">${escapeHtml(p.name)}${isDefault} — ${p.tier_country_count} countries in ${p.tier_bucket_count} tier${p.tier_bucket_count === 1 ? '' : 's'}</option>`;
+      }).join('');
+      if (prevValue && presetsCache.some(p => p.slug === prevValue)) sel.value = prevValue;
+    }
+    updatePresetInfo();
+  } catch (err) {
+    document.getElementById('preset-select').innerHTML = `<option value="">(failed: ${escapeHtml(err.message)})</option>`;
+  }
+}
+
+function updatePresetInfo() {
+  const info = document.getElementById('preset-info');
+  const strat = state.doc?._index_strategy;
+  const parts = [];
+  if (defaultPresetSlug) {
+    const p = presetsCache.find(x => x.slug === defaultPresetSlug);
+    parts.push(`Default for new apps: <b>${escapeHtml(p?.name || defaultPresetSlug)}</b> ★`);
+  } else {
+    parts.push('No default preset set.');
+  }
+  if (strat?.source) parts.push(`Active app uses: <b>${escapeHtml(strat.source)}</b> (applied ${strat.applied_at}).`);
+  info.innerHTML = parts.join('<br>');
+}
+
+document.getElementById('btn-apply-preset').addEventListener('click', async () => {
+  const slug = document.getElementById('preset-select').value;
+  if (!slug) { toast('Pick a preset first', 'err'); return; }
+  if (totalDirty() > 0 && !confirm(`Discard ${totalDirty()} unsaved edit(s) and apply preset?`)) return;
+  const btn = document.getElementById('btn-apply-preset');
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Applying…';
+  try {
+    const res = await fetch('/api/presets/apply', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ slug }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) { toast(`Apply failed: ${data.error || 'unknown'}`, 'err'); return; }
+    resetAllEdits();
+    await load();
+    toast(`Applied preset ${slug}`, 'ok');
+  } catch (err) {
+    toast(`Network error: ${err.message}`, 'err');
+  } finally { btn.disabled = false; btn.textContent = old; }
+});
+
+document.getElementById('btn-save-preset').addEventListener('click', async () => {
+  if (!state.doc?.bundle_id) { toast('No active app to snapshot', 'err'); return; }
+  const slug = prompt('Preset slug (filename, [a-z0-9._-]+):');
+  if (!slug) return;
+  if (!/^[a-z0-9._-]+$/i.test(slug)) { toast('Invalid slug', 'err'); return; }
+  const name = prompt('Display name (optional):', slug) || slug;
+  const description = prompt('Description (optional):', '') || '';
+  let body = { slug, name, description };
+  let res = await fetch('/api/presets/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+  let data = await res.json();
+  if (res.status === 409) {
+    if (!confirm(`Preset "${slug}" already exists — overwrite?`)) return;
+    body.overwrite = true;
+    res = await fetch('/api/presets/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    data = await res.json();
+  }
+  if (!res.ok || !data.ok) { toast(`Save failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshPresets();
+  document.getElementById('preset-select').value = slug;
+  toast(`Saved preset ${slug}`, 'ok');
+});
+
+document.getElementById('btn-update-preset').addEventListener('click', async () => {
+  const slug = document.getElementById('preset-select').value;
+  if (!slug) { toast('Pick a preset first', 'err'); return; }
+  if (!state.doc?.bundle_id) { toast('No active app to snapshot', 'err'); return; }
+  const preset = presetsCache.find(p => p.slug === slug);
+  if (!confirm(`Overwrite preset "${preset?.name || slug}" with the active app's tiers?`)) return;
+  const res = await fetch('/api/presets/save', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug, name: preset?.name, description: preset?.description, overwrite: true }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { toast(`Update failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshPresets();
+  toast(`Updated preset ${slug}`, 'ok');
+});
+
+document.getElementById('btn-set-default-preset').addEventListener('click', async () => {
+  const slug = document.getElementById('preset-select').value;
+  if (!slug) { toast('Pick a preset first', 'err'); return; }
+  const res = await fetch('/api/presets/set-default', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { toast(`Failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshPresets();
+  toast(`Default preset → ${slug}`, 'ok');
+});
+
+document.getElementById('btn-delete-preset').addEventListener('click', async () => {
+  const slug = document.getElementById('preset-select').value;
+  if (!slug) { toast('Pick a preset first', 'err'); return; }
+  if (!confirm(`Delete preset "${slug}"? Cannot be undone.`)) return;
+  const res = await fetch('/api/presets/delete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { toast(`Delete failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshPresets();
+  toast(`Deleted ${slug}`, 'warn');
+});
+
+document.getElementById('btn-pull-asc').addEventListener('click', async () => {
+  if (totalDirty() > 0) {
+    if (!confirm('You have unsaved changes that will be lost if you apply the pull. Continue?')) return;
+  }
+  const hint = document.getElementById('pull-asc-app-id-hint');
+  hint.textContent = state.doc?.bundle_id
+    ? `Will pull into active app: ${state.doc.bundle_id}`
+    : 'No local app — pulling will download the ASC app into apps/<bundleId>/ and make it active.';
+  document.getElementById('pull-asc-diff').innerHTML = '';
+  document.getElementById('pull-asc-apply').disabled = true;
+  openModal('modal-pull-asc');
+  await loadAscApps(state.doc?.app_id || '');
+});
+
+document.getElementById('pull-asc-preview').addEventListener('click', async () => {
+  const appId = document.getElementById('pull-asc-app-id').value.trim();
+  if (!/^\d+$/.test(appId)) { toast('Select an app from the dropdown', 'err'); return; }
+  const diffEl = document.getElementById('pull-asc-diff');
+  const applyBtn = document.getElementById('pull-asc-apply');
+  const previewBtn = document.getElementById('pull-asc-preview');
+  applyBtn.disabled = true;
+  previewBtn.disabled = true;
+  previewBtn.textContent = 'Loading…';
+  diffEl.innerHTML = '<div style="color:var(--muted)">Fetching from App Store Connect API… (5–10s)</div>';
+  try {
+    const r = await fetch('/api/pull-asc', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dry_run: true, app_id: appId }),
+    });
+    const data = await r.json();
+    previewBtn.disabled = false;
+    previewBtn.textContent = 'Preview diff';
+    if (!data.ok) {
+      diffEl.innerHTML = `<div style="color:var(--accent)">Failed: ${escapeHtml(data.error || 'unknown')}</div>
+        ${data.stderr ? `<pre style="font-size:11px; max-height:200px; overflow:auto; background:var(--bg); padding:8px; border-radius:4px">${escapeHtml(data.stderr)}</pre>` : ''}`;
+      return;
+    }
+    const d = data.diff;
+    const s = data.asc_summary;
+    const sections = [];
+    const intro = s.will_create_app
+      ? `<div style="color:var(--accent); margin-bottom:10px"><b>Will download ASC app locally:</b> <code>${escapeHtml(s.target_bundle)}</code></div>`
+      : '';
+    sections.push(intro);
+    sections.push(`<div style="margin-bottom:10px"><b>ASC has:</b> ${s.products} product(s) · ${s.groups} subscription group(s) · app-info ${s.has_app_info ? '✓' : '✗'}</div>`);
+    if (d.added.length === 0 && d.removed.length === 0 && d.changed.length === 0 && !d.appInfoChange && !d.groupsChanged && !s.will_create_app) {
+      sections.push('<div style="color:var(--ok)">Local matches ASC. Nothing to change.</div>');
+      applyBtn.disabled = true;
+    } else {
+      applyBtn.disabled = false;
+      if (d.added.length) {
+        sections.push(`<div style="color:var(--ok)"><b>+ Added (${d.added.length})</b></div><ul style="margin:4px 0 8px 18px">${
+          d.added.map(p => `<li>${escapeHtml(p.product_id)} <span style="color:var(--muted)">— ${escapeHtml(p.type)} · ${escapeHtml(p.reference_name || '')}</span></li>`).join('')
+        }</ul>`);
+      }
+      if (d.removed.length) {
+        sections.push(`<div style="color:var(--warn)"><b>− Removed locally (${d.removed.length})</b></div><ul style="margin:4px 0 8px 18px">${
+          d.removed.map(p => `<li>${escapeHtml(p.product_id)} <span style="color:var(--muted)">— ${escapeHtml(p.type || '')}</span></li>`).join('')
+        }</ul>`);
+      }
+      if (d.changed.length) {
+        sections.push(`<div><b>~ Changed (${d.changed.length})</b></div><ul style="margin:4px 0 8px 18px">${
+          d.changed.map(p => `<li>${escapeHtml(p.product_id)}<ul>${
+            p.changes.map(c => `<li style="color:var(--muted)">${escapeHtml(c[0])}: <span>${escapeHtml(String(c[1]))}</span> → <span style="color:var(--accent)">${escapeHtml(String(c[2]))}</span></li>`).join('')
+          }</ul></li>`).join('')
+        }</ul>`);
+      }
+      if (d.appInfoChange) {
+        sections.push(`<div><b>app_info</b></div><ul style="margin:4px 0 8px 18px"><li>privacy_policy_url: <span style="color:var(--muted)">${escapeHtml(d.appInfoChange.before.privacy_policy_url || '∅')}</span> → <span style="color:var(--accent)">${escapeHtml(d.appInfoChange.after.privacy_policy_url || '∅')}</span></li></ul>`);
+      }
+      if (d.groupsChanged) {
+        sections.push('<div><b>subscription_groups changed</b></div>');
+      }
+      sections.push(`<div style="margin-top:10px; color:var(--muted); font-size:11px">Apply will: ${s.will_create_app ? 'download into new <code>apps/' + escapeHtml(s.target_bundle) + '/pricing.json</code> and switch to it' : 'snapshot current → write merged doc'}, regenerate price columns. Per-country tiers are rebuilt from ASC.</div>`);
+    }
+    diffEl.innerHTML = sections.join('');
+  } catch (err) {
+    previewBtn.disabled = false;
+    previewBtn.textContent = 'Preview diff';
+    diffEl.innerHTML = `<div style="color:var(--accent)">Network error: ${escapeHtml(err.message)}</div>`;
+  }
+});
+
+document.getElementById('pull-asc-apply').addEventListener('click', async () => {
+  const appId = document.getElementById('pull-asc-app-id').value.trim();
+  if (!/^\d+$/.test(appId)) { toast('Select an app from the dropdown', 'err'); return; }
+  const btn = document.getElementById('pull-asc-apply');
+  btn.disabled = true;
+  btn.textContent = 'Applying…';
+  try {
+    const r = await fetch('/api/pull-asc', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dry_run: false, app_id: appId }),
+    });
+    const data = await r.json();
+    if (!data.ok) {
+      toast(`Pull failed: ${data.error || 'unknown'}`, 'err');
+      btn.disabled = false; btn.textContent = 'Apply';
+      return;
+    }
+    resetAllEdits();
+    await load();
+    await refreshAppSwitcher();
+    closeModal('modal-pull-asc');
+    toast('Pulled from ASC successfully', 'ok');
+  } catch (err) {
+    toast(`Network error: ${err.message}`, 'err');
+    btn.disabled = false; btn.textContent = 'Apply';
+  }
+});
+
+// ============== Edit app info ==============
+document.getElementById('btn-edit-app').addEventListener('click', () => {
+  const doc = state.doc || {};
+  document.getElementById('ai-bundle-id').value = state.docFieldEdits?.bundle_id ?? doc.bundle_id ?? '';
+  document.getElementById('ai-app-id').value = state.docFieldEdits?.app_id ?? doc.app_id ?? '';
+  const locale = state.appInfoEdit?.locale ?? doc.app_info?.locale ?? 'en-US';
+  document.getElementById('ai-locale').innerHTML = localeOptions(locale);
+  openModal('modal-app-info');
+});
+
+document.getElementById('ai-save').addEventListener('click', () => {
+  const doc = state.doc || {};
+  const newBundle = document.getElementById('ai-bundle-id').value.trim();
+  const newAppId = document.getElementById('ai-app-id').value.trim();
+  const newLocale = document.getElementById('ai-locale').value;
+
+  if (!newBundle || !/^[a-zA-Z0-9._-]+$/.test(newBundle)) {
+    toast('Bundle ID invalid', 'err'); return;
+  }
+
+  // Top-level field edits
+  state.docFieldEdits = state.docFieldEdits || {};
+  if (newBundle !== doc.bundle_id) state.docFieldEdits.bundle_id = newBundle;
+  else delete state.docFieldEdits.bundle_id;
+  if (newAppId !== doc.app_id) state.docFieldEdits.app_id = newAppId;
+  else delete state.docFieldEdits.app_id;
+  if (Object.keys(state.docFieldEdits).length === 0) state.docFieldEdits = null;
+
+  // app_info.locale edit
+  const origLocale = doc.app_info?.locale ?? 'en-US';
+  const origPrivacy = doc.app_info?.privacy_policy_url ?? '';
+  const newPrivacy = state.appInfoEdit?.privacy_policy_url ?? origPrivacy;
+  if (newLocale !== origLocale || newPrivacy !== origPrivacy) {
+    state.appInfoEdit = { ...(doc.app_info || {}), locale: newLocale, privacy_policy_url: newPrivacy };
+  } else {
+    state.appInfoEdit = null;
+  }
+
+  closeModal('modal-app-info');
+  updateSaveButtons();
+  toast('App info updated (unsaved)', 'ok');
+});
+
+document.getElementById('ai-delete-app').addEventListener('click', async () => {
+  const bundleId = state.doc.bundle_id;
+  if (!confirm(`Delete app config "${bundleId}"?\n\nThis removes apps/${bundleId}/pricing.json but does NOT touch your App Store Connect app.`)) return;
+  try {
+    const res = await fetch('/api/apps/delete', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ bundle_id: bundleId }),
+    });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      toast(`Delete failed: ${err.error || 'unknown'}`, 'err');
+      return;
+    }
+    closeModal('modal-app-info');
+    toast(`Deleted apps/${bundleId}/`, 'warn');
+    // Reset edit state and reload — server will have switched .current-app to
+    // the next available app (or none, → empty state).
+    resetAllEdits();
+    await load();
+    await refreshAppSwitcher();
+  } catch (e) {
+    toast(`Network error: ${e.message}`, 'err');
+  }
+});
+
+// ============== Export / Import ==============
+document.getElementById('btn-export').addEventListener('click', () => {
+  const filename = `pricing-${state.doc.bundle_id || 'app'}-${new Date().toISOString().slice(0,10)}.json`;
+  const a = document.createElement('a');
+  a.href = '/api/pricing';
+  a.download = filename;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  toast(`Exported ${filename}`, 'ok');
+});
+
+document.getElementById('btn-import').addEventListener('click', () => {
+  document.getElementById('import-file').click();
+});
+
+document.getElementById('import-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  if (totalDirty() > 0 && !confirm(`You have ${totalDirty()} unsaved edits. Discard and import?`)) {
+    e.target.value = '';
+    return;
+  }
+  setStatus(`Importing ${file.name}…`);
+  try {
+    const text = await file.text();
+    let parsed;
+    try { parsed = JSON.parse(text); }
+    catch (err) { toast(`Invalid JSON: ${err.message}`, 'err'); return; }
+    // Quick sanity check
+    if (!parsed.bundle_id || !parsed.products) {
+      toast('Invalid pricing.json: missing bundle_id or products', 'err');
+      return;
+    }
+    const fd = new FormData();
+    fd.append('file', file);
+    const res = await fetch('/api/import', { method: 'POST', body: fd });
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      toast(`Import failed: ${err.error || 'unknown'}`, 'err');
+      return;
+    }
+    // Reload from server (regen ran)
+    resetAllEdits();
+    await load();
+    await refreshAppSwitcher();
+    toast(`Imported ${file.name}`, 'ok');
+  } catch (err) {
+    toast(`Import error: ${err.message}`, 'err');
+  }
+  e.target.value = '';
+});
+
+load().then(() => Promise.all([refreshAppSwitcher(), refreshPresets()]));
+</script>
+</body>
+</html>

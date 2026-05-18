@@ -1,0 +1,30 @@
+{
+  "name": "pricing-studio",
+  "version": "0.1.0",
+  "private": false,
+  "description": "Local web UI for managing iOS in-app-purchase pricing across all 175 App Store territories via the App Store Connect REST API.",
+  "type": "module",
+  "engines": {
+    "node": ">=20.6.0"
+  },
+  "scripts": {
+    "start": "node scripts/pricing_ui.mjs",
+    "pull": "node scripts/pull_asc.mjs",
+    "push": "node scripts/push_asc.mjs",
+    "regen": "node scripts/regen_pricing.mjs",
+    "regen:presets": "node scripts/regen_presets.mjs",
+    "fetch:tiers": "node scripts/fetch_apple_tiers.mjs",
+    "fetch:ppp": "node scripts/fetch_ppp.mjs",
+    "fetch:bigmac": "node scripts/fetch_bigmac.mjs"
+  },
+  "license": "MIT",
+  "keywords": [
+    "app-store-connect",
+    "ios",
+    "pricing",
+    "iap",
+    "ppp",
+    "localization",
+    "in-app-purchase"
+  ]
+}
