@@ -5,6 +5,7 @@
 # Local state
 .current-app
 .default-preset
+.default-template
 
 # Regenerable caches
 .pricing_cache_*.json
@@ -17,10 +18,15 @@ apps/*
 !apps/.gitkeep
 
 # User-specific presets (snapshots saved from active apps)
-# Only the three seed presets (world-bank-ppp, big-mac-hybrid) are tracked.
+# Only the seed presets are tracked.
 presets/*
 !presets/world-bank-ppp.json
 !presets/big-mac-hybrid.json
+
+# User-specific product templates (snapshots of product/group config)
+# Only the seed templates are tracked.
+templates/*
+!templates/three-tier-subscription.json
 
 # Node
 node_modules/

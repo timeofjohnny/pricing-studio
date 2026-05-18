@@ -1,0 +1,45 @@
+{
+  "name": "Three-tier subscription",
+  "description": "Standard weekly + yearly subscriptions plus a one-time lifetime IAP. `{bundle}` placeholder in product_id is replaced with the active app's bundle_id on Apply.",
+  "subscription_groups": [
+    {
+      "reference_name": "Pro Access",
+      "product_ids": ["{bundle}.weekly", "{bundle}.yearly"],
+      "localizations": {
+        "en-US": { "name": "Pro" }
+      }
+    }
+  ],
+  "products": [
+    {
+      "product_id": "{bundle}.weekly",
+      "reference_name": "Pro Weekly",
+      "type": "subscription",
+      "subscription_period": "ONE_WEEK",
+      "base_price_usd": 6.99,
+      "intro_offer": { "mode": "FREE_TRIAL", "duration": "THREE_DAYS", "periods": 1 },
+      "localizations": {
+        "en-US": { "display_name": "Pro Weekly", "description": "Full access, billed weekly." }
+      }
+    },
+    {
+      "product_id": "{bundle}.yearly",
+      "reference_name": "Pro Yearly",
+      "type": "subscription",
+      "subscription_period": "ONE_YEAR",
+      "base_price_usd": 39.99,
+      "localizations": {
+        "en-US": { "display_name": "Pro Yearly", "description": "Full access, billed yearly. Best value." }
+      }
+    },
+    {
+      "product_id": "{bundle}.lifetime",
+      "reference_name": "Pro Lifetime",
+      "type": "NON_CONSUMABLE",
+      "base_price_usd": 79.99,
+      "localizations": {
+        "en-US": { "display_name": "Pro Lifetime", "description": "One-time purchase, lifetime access." }
+      }
+    }
+  ]
+}

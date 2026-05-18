@@ -249,6 +249,16 @@
   .toast.ok { border-left-color: var(--ok); }
   .toast.warn { border-left-color: var(--warn); }
   .toast.err { border-left-color: var(--accent); }
+
+  /* Template-editing mode: hide everything that's irrelevant when the active
+     "thing" is a template (no pricing, no app-level settings, no ASC push). */
+  body.template-mode .hide-in-template { display: none !important; }
+  body.template-mode .template-mode-banner { display: flex !important; }
+  .template-mode-banner { display: none; align-items: center; gap: 8px;
+                          padding: 8px 16px; background: rgba(255,180,0,0.12);
+                          border-bottom: 1px solid var(--border);
+                          font-size: 12px; color: var(--text); }
+  .template-mode-banner b { color: var(--warn); }
 </style>
 </head>
 <body>
@@ -257,28 +267,32 @@
 <header>
   <h1>Pricing Studio</h1>
   <select id="app-switcher" title="Switch app config"></select>
-  <button id="btn-edit-app" class="tiny" title="Edit current app info">Edit info</button>
+  <button id="btn-edit-app" class="tiny hide-in-template" title="Edit current app info">Edit info</button>
   <button id="btn-new-app" class="tiny">+ New app</button>
   <span class="stats" id="stats"></span>
   <div class="actions">
     <button id="btn-export" class="ghost" title="Download current pricing.json">Export</button>
     <button id="btn-import" class="ghost" title="Upload pricing.json from disk">Import</button>
     <input type="file" id="import-file" accept="application/json,.json" style="display:none" />
-    <button id="btn-history" class="ghost">History</button>
-    <button id="btn-pull-asc" class="ghost" title="Read products + localizations from App Store Connect into pricing.json">Pull from ASC</button>
+    <button id="btn-history" class="ghost hide-in-template">History</button>
+    <button id="btn-pull-asc" class="ghost hide-in-template" title="Read products + localizations from App Store Connect into pricing.json">Pull from ASC</button>
     <button id="btn-reset">Discard</button>
-    <button id="btn-push" class="danger">Push to ASC</button>
+    <button id="btn-push" class="danger hide-in-template">Push to ASC</button>
     <button id="btn-save" class="primary" disabled>Save</button>
   </div>
 </header>
 
+<div class="template-mode-banner" id="template-mode-banner">
+  Editing <b id="template-mode-name">template</b> — no per-country pricing, no ASC push. Changes save back to <code>templates/&lt;slug&gt;.json</code>.
+</div>
+
 <!-- ============== APP SETTINGS ============== -->
 <div class="settings-panel">
-  <div class="field column">
+  <div class="field column hide-in-template">
     <label>Privacy URL</label>
     <input type="url" id="app-privacy-url" placeholder="https://example.com/privacy" />
   </div>
-  <div class="field column">
+  <div class="field column hide-in-template">
     <label>Pricing preset</label>
     <div style="display:flex; gap:6px">
       <select id="preset-select" style="flex:1; min-width:0">
@@ -294,7 +308,27 @@
     </div>
     <div id="preset-info" style="color:var(--muted); font-size:11px; margin-top:4px">Replaces per-country tiers from the selected preset.</div>
   </div>
-  <div class="screenshot-zone">
+  <div class="field column hide-in-template">
+    <label>Product template</label>
+    <div style="display:flex; gap:6px">
+      <select id="template-select" style="flex:1; min-width:0">
+        <option value="">Loading templates…</option>
+      </select>
+      <button id="btn-apply-template" class="ghost" title="Replace products + groups with this template">Apply</button>
+    </div>
+    <div style="display:flex; gap:6px; margin-top:4px; flex-wrap:wrap">
+      <button id="btn-save-template" class="ghost tiny" title="Snapshot current products + groups as a new template">Save as template…</button>
+      <button id="btn-update-template" class="ghost tiny" title="Overwrite the selected template">Update template</button>
+      <button id="btn-set-default-template" class="ghost tiny" title="Mark as default (informational — apply manually)">Set as default</button>
+      <button id="btn-new-empty-template" class="ghost tiny" title="Create empty template (no active app required)">+ Empty…</button>
+      <button id="btn-export-template" class="ghost tiny" title="Download selected template as JSON">Export</button>
+      <button id="btn-import-template" class="ghost tiny" title="Upload a JSON template file">Import…</button>
+      <input type="file" id="import-template-file" accept="application/json,.json" style="display:none" />
+      <button id="btn-delete-template" class="danger tiny" title="Delete template file">Delete</button>
+    </div>
+    <div id="template-info" style="color:var(--muted); font-size:11px; margin-top:4px">Replaces products + subscription groups. <code>{bundle}</code> in product_id is rewritten to active app's bundle.</div>
+  </div>
+  <div class="screenshot-zone hide-in-template">
     <label>Review screenshot</label>
     <div class="screenshot-preview" id="screenshot-preview" title="Click to replace">
       <img id="screenshot-img" style="display:none" />
@@ -324,7 +358,7 @@
 </div>
 
 <!-- ============== PRICING TABLE ============== -->
-<div class="toolbar">
+<div class="toolbar hide-in-template">
   <label>Region:
     <select id="filter-region"><option value="">All</option></select>
   </label>
@@ -338,7 +372,7 @@
   <span class="count" id="visible-count"></span>
 </div>
 
-<div class="selection-bar" id="selection-bar">
+<div class="selection-bar hide-in-template" id="selection-bar">
   <span><b id="sel-count">0</b> selected</span>
   <label>Set coefficient to
     <input type="number" id="bulk-coef" step="0.05" min="0.1" max="2" />
@@ -347,7 +381,7 @@
   <button id="btn-deselect" class="ghost">Deselect</button>
 </div>
 
-<main>
+<main class="hide-in-template">
 <table id="table">
   <thead>
     <tr id="thead-row">
@@ -863,15 +897,30 @@ async function load() {
   state.doc = await r.json();
   state.rows = [];
   for (const region of REGION_ORDER) {
-    const rows = state.doc.pricing[region] || [];
+    const rows = (state.doc.pricing || {})[region] || [];
     for (const row of rows) state.rows.push({ ...row, region });
   }
+  applyTemplateMode();
   populateFilters();
   renderSettings();
   renderGroups();
   renderProducts();
   render();
-  setStatus(`Loaded ${state.rows.length} countries · last regenerated ${state.doc._last_regenerated}`, 'ok');
+  if (state.doc._type === 'template') {
+    const slug = state.doc._template_slug || '(unknown)';
+    setStatus(`Editing template "${slug}" · ${(state.doc.products || []).length} products · ${(state.doc.subscription_groups || []).length} groups`, 'ok');
+  } else {
+    setStatus(`Loaded ${state.rows.length} countries · last regenerated ${state.doc._last_regenerated}`, 'ok');
+  }
+}
+
+function applyTemplateMode() {
+  const isTemplate = state.doc?._type === 'template';
+  document.body.classList.toggle('template-mode', isTemplate);
+  if (isTemplate) {
+    const nameEl = document.getElementById('template-mode-name');
+    if (nameEl) nameEl.textContent = state.doc._meta?.name || state.doc._template_slug || 'template';
+  }
 }
 
 function populateFilters() {
@@ -1987,7 +2036,7 @@ async function save() {
     state.doc = await res.json();
     state.rows = [];
     for (const region of REGION_ORDER) {
-      for (const row of (state.doc.pricing[region] || [])) {
+      for (const row of ((state.doc.pricing || {})[region] || [])) {
         state.rows.push({ ...row, region });
       }
     }
@@ -1995,11 +2044,16 @@ async function save() {
       toast(`Saved, but ${state.doc._unassigned.length} countries dropped (not in any tier): ${state.doc._unassigned.slice(0, 10).join(', ')}${state.doc._unassigned.length > 10 ? '…' : ''}`, 'warn');
     }
     resetAllEdits();
+    applyTemplateMode();
     renderSettings();
     renderGroups();
     renderProducts();
     render();
-    setStatus(`Saved · regen complete · last_regenerated ${state.doc._last_regenerated}`, 'ok');
+    if (state.doc._type === 'template') {
+      setStatus(`Saved template "${state.doc._template_slug}"`, 'ok');
+    } else {
+      setStatus(`Saved · regen complete · last_regenerated ${state.doc._last_regenerated}`, 'ok');
+    }
     toast('Saved successfully', 'ok');
   } catch (e) {
     toast(`Network error: ${e.message}`, 'err');
@@ -2059,13 +2113,25 @@ async function refreshAppSwitcher() {
     const data = await r.json();
     const sel = document.getElementById('app-switcher');
     const active = data.active_bundle_id;
-    const apps = data.apps || [];
-    const items = apps.map(a => {
-      const sel_ = a.bundle_id === active ? ' selected' : '';
-      return `<option value="${a.bundle_id}"${sel_}>${a.bundle_id} (${a.product_count} products)</option>`;
-    });
-    if (items.length === 0) items.push(`<option value="">No apps saved yet</option>`);
-    sel.innerHTML = items.join('');
+    const all = data.apps || [];
+    const apps = all.filter(a => !a.is_template);
+    const templates = all.filter(a => a.is_template);
+    const optHtml = (a) => {
+      const isActive = a.bundle_id === active ? ' selected' : '';
+      const label = a.is_template
+        ? `${a.template_name || a.folder} (${a.product_count} products)`
+        : `${a.bundle_id} (${a.product_count} products)`;
+      return `<option value="${a.bundle_id}"${isActive}>${label}</option>`;
+    };
+    const parts = [];
+    if (apps.length) {
+      parts.push(`<optgroup label="Apps">${apps.map(optHtml).join('')}</optgroup>`);
+    }
+    if (templates.length) {
+      parts.push(`<optgroup label="Templates (edit only — no pricing)">${templates.map(optHtml).join('')}</optgroup>`);
+    }
+    if (parts.length === 0) parts.push(`<option value="">No apps or templates yet</option>`);
+    sel.innerHTML = parts.join('');
   } catch (e) {
     console.warn('app switcher refresh failed', e);
   }
@@ -2148,9 +2214,10 @@ document.getElementById('wz-create').addEventListener('click', async () => {
     state.doc = await res.json();
     state.rows = [];
     for (const region of REGION_ORDER) {
-      for (const row of (state.doc.pricing[region] || [])) state.rows.push({ ...row, region });
+      for (const row of ((state.doc.pricing || {})[region] || [])) state.rows.push({ ...row, region });
     }
     closeModal('modal-wizard');
+    applyTemplateMode();
     populateFilters();
     renderSettings();
     renderGroups();
@@ -2370,6 +2437,190 @@ document.getElementById('btn-delete-preset').addEventListener('click', async () 
   const data = await res.json();
   if (!res.ok || !data.ok) { toast(`Delete failed: ${data.error || 'unknown'}`, 'err'); return; }
   await refreshPresets();
+  toast(`Deleted ${slug}`, 'warn');
+});
+
+// ============== Product templates ==============
+let templatesCache = [];
+let defaultTemplateSlug = null;
+
+async function refreshTemplates() {
+  try {
+    const r = await fetch('/api/templates');
+    const data = await r.json();
+    templatesCache = data.templates || [];
+    defaultTemplateSlug = data.default_slug || null;
+    const sel = document.getElementById('template-select');
+    const prev = sel.value;
+    if (!templatesCache.length) {
+      sel.innerHTML = `<option value="">(no templates — save one)</option>`;
+    } else {
+      sel.innerHTML = templatesCache.map(t => {
+        const isDefault = t.slug === defaultTemplateSlug ? ' ★' : '';
+        const groupSuffix = t.group_count ? `, ${t.group_count} group${t.group_count === 1 ? '' : 's'}` : '';
+        return `<option value="${escapeHtml(t.slug)}">${escapeHtml(t.name)}${isDefault} — ${t.product_count} product${t.product_count === 1 ? '' : 's'}${groupSuffix}</option>`;
+      }).join('');
+      if (prev && templatesCache.some(t => t.slug === prev)) sel.value = prev;
+    }
+    updateTemplateInfo();
+  } catch (err) {
+    document.getElementById('template-select').innerHTML = `<option value="">(failed: ${escapeHtml(err.message)})</option>`;
+  }
+}
+
+function updateTemplateInfo() {
+  const info = document.getElementById('template-info');
+  const parts = [];
+  if (defaultTemplateSlug) {
+    const t = templatesCache.find(x => x.slug === defaultTemplateSlug);
+    parts.push(`Default: <b>${escapeHtml(t?.name || defaultTemplateSlug)}</b> ★`);
+  }
+  parts.push('Replaces products + groups. <code>{bundle}</code> rewritten to active bundle.');
+  info.innerHTML = parts.join('<br>');
+}
+
+document.getElementById('btn-apply-template').addEventListener('click', async () => {
+  const slug = document.getElementById('template-select').value;
+  if (!slug) { toast('Pick a template first', 'err'); return; }
+  const hasApp = !!state.doc?.bundle_id;
+  if (hasApp) {
+    if (totalDirty() > 0 && !confirm(`Discard ${totalDirty()} unsaved edit(s) and apply template?`)) return;
+    if (!confirm(`Replace products + subscription_groups with template "${slug}"? Current products will be lost.`)) return;
+  } else {
+    if (!confirm(`No active app. A draft app will be created and the template applied to it. Continue?`)) return;
+  }
+  const btn = document.getElementById('btn-apply-template');
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Applying…';
+  try {
+    const res = await fetch('/api/templates/apply', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug }),
+    });
+    const data = await res.json();
+    if (!res.ok || !data.ok) { toast(`Apply failed: ${data.error || 'unknown'}`, 'err'); return; }
+    resetAllEdits();
+    await load();
+    if (data.created_draft) {
+      await refreshAppSwitcher();
+      toast(`Created draft app "${data.created_draft}" with template ${slug}`, 'ok');
+    } else {
+      toast(`Applied template ${slug}`, 'ok');
+    }
+  } catch (err) {
+    toast(`Network error: ${err.message}`, 'err');
+  } finally { btn.disabled = false; btn.textContent = old; }
+});
+
+document.getElementById('btn-save-template').addEventListener('click', async () => {
+  if (!state.doc?.bundle_id) { toast('No active app to snapshot', 'err'); return; }
+  if (!(state.doc.products || []).length) { toast('No products to save', 'err'); return; }
+  const slug = prompt('Template slug (filename, [a-z0-9._-]+):');
+  if (!slug) return;
+  if (!/^[a-z0-9._-]+$/i.test(slug)) { toast('Invalid slug', 'err'); return; }
+  const name = prompt('Display name (optional):', slug) || slug;
+  const description = prompt('Description (optional):', '') || '';
+  let res = await fetch('/api/templates/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, name, description }) });
+  let data = await res.json();
+  if (res.status === 409) {
+    if (!confirm(`Template "${slug}" already exists — overwrite?`)) return;
+    res = await fetch('/api/templates/save', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug, name, description, overwrite: true }) });
+    data = await res.json();
+  }
+  if (!res.ok || !data.ok) { toast(`Save failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshTemplates();
+  document.getElementById('template-select').value = slug;
+  toast(`Saved template ${slug}`, 'ok');
+});
+
+document.getElementById('btn-update-template').addEventListener('click', async () => {
+  const slug = document.getElementById('template-select').value;
+  if (!slug) { toast('Pick a template first', 'err'); return; }
+  const t = templatesCache.find(x => x.slug === slug);
+  if (!confirm(`Overwrite template "${t?.name || slug}" with current products + groups?`)) return;
+  const res = await fetch('/api/templates/save', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug, name: t?.name, description: t?.description, overwrite: true }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { toast(`Update failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshTemplates();
+  toast(`Updated template ${slug}`, 'ok');
+});
+
+document.getElementById('btn-set-default-template').addEventListener('click', async () => {
+  const slug = document.getElementById('template-select').value;
+  if (!slug) { toast('Pick a template first', 'err'); return; }
+  const res = await fetch('/api/templates/set-default', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { toast(`Failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshTemplates();
+  toast(`Default template → ${slug}`, 'ok');
+});
+
+document.getElementById('btn-new-empty-template').addEventListener('click', async () => {
+  const slug = prompt('New empty template slug ([a-z0-9._-]+):');
+  if (!slug) return;
+  if (!/^[a-z0-9._-]+$/i.test(slug)) { toast('Invalid slug', 'err'); return; }
+  const name = prompt('Display name (optional):', slug) || slug;
+  const description = prompt('Description (optional):', '') || '';
+  const res = await fetch('/api/templates/create-empty', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ slug, name, description }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { toast(`Failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshTemplates();
+  document.getElementById('template-select').value = slug;
+  toast(`Created empty template ${slug}`, 'ok');
+});
+
+document.getElementById('btn-export-template').addEventListener('click', () => {
+  const slug = document.getElementById('template-select').value;
+  if (!slug) { toast('Pick a template first', 'err'); return; }
+  const a = document.createElement('a');
+  a.href = `/api/templates/raw/${encodeURIComponent(slug)}`;
+  a.download = `${slug}.template.json`;
+  document.body.appendChild(a); a.click(); a.remove();
+  toast(`Exported ${slug}.template.json`, 'ok');
+});
+
+document.getElementById('btn-import-template').addEventListener('click', () => {
+  document.getElementById('import-template-file').click();
+});
+
+document.getElementById('import-template-file').addEventListener('change', async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const slugPrompt = prompt('Template slug (leave blank to derive from filename):', '') || '';
+  const fd = new FormData();
+  fd.append('file', file);
+  const qs = slugPrompt ? `?slug=${encodeURIComponent(slugPrompt)}` : '';
+  let res = await fetch('/api/templates/import' + qs, { method: 'POST', body: fd });
+  let data = await res.json();
+  if (res.status === 409) {
+    if (!confirm(`Template "${data.slug || slugPrompt}" exists — overwrite?`)) { e.target.value = ''; return; }
+    const qs2 = (slugPrompt ? `?slug=${encodeURIComponent(slugPrompt)}&` : '?') + 'overwrite=1';
+    res = await fetch('/api/templates/import' + qs2, { method: 'POST', body: fd });
+    data = await res.json();
+  }
+  e.target.value = '';
+  if (!res.ok || !data.ok) { toast(`Import failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshTemplates();
+  document.getElementById('template-select').value = data.slug;
+  toast(`Imported template ${data.slug}`, 'ok');
+});
+
+document.getElementById('btn-delete-template').addEventListener('click', async () => {
+  const slug = document.getElementById('template-select').value;
+  if (!slug) { toast('Pick a template first', 'err'); return; }
+  if (!confirm(`Delete template "${slug}"? Cannot be undone.`)) return;
+  const res = await fetch('/api/templates/delete', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ slug }),
+  });
+  const data = await res.json();
+  if (!res.ok || !data.ok) { toast(`Delete failed: ${data.error || 'unknown'}`, 'err'); return; }
+  await refreshTemplates();
   toast(`Deleted ${slug}`, 'warn');
 });
 
@@ -2605,7 +2856,7 @@ document.getElementById('import-file').addEventListener('change', async e => {
   e.target.value = '';
 });
 
-load().then(() => Promise.all([refreshAppSwitcher(), refreshPresets()]));
+load().then(() => Promise.all([refreshAppSwitcher(), refreshPresets(), refreshTemplates()]));
 </script>
 </body>
 </html>
