@@ -17,6 +17,9 @@
 apps/*
 !apps/.gitkeep
 
+# User-uploaded review screenshots (app-specific assets)
+appicon/
+
 # User-specific product templates (snapshots of product/group config)
 # Only the seed templates are tracked.
 templates/*

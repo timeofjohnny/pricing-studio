@@ -794,20 +794,30 @@ async function setIapPriceSchedule(iapId, basePriceUsd, localPrices = {}) {
 }
 
 // ---------- Multipart screenshot upload (Apple session-based) ----------
-async function uploadReviewScreenshotForSub(subId, filePath) {
-  const data = await fs.readFile(filePath);
-  const fileName = path.basename(filePath);
-  // 1) Create the screenshot resource with file metadata.
-  const created = await ascPost("/v1/subscriptionAppStoreReviewScreenshots", {
-    data: {
-      type: "subscriptionAppStoreReviewScreenshots",
-      attributes: { fileName, fileSize: data.length },
-      relationships: { subscription: { data: { type: "subscriptions", id: subId } } },
+// Apple allows only ONE review screenshot per sub/IAP. POST'ing a new one when
+// one already exists returns 409. We diff by sourceFileChecksum first: if it
+// matches local file md5, skip the upload entirely (idempotent); otherwise
+// DELETE the existing screenshot then POST the new one.
+
+async function uploadReviewScreenshot({ data, fileName, getExistingUrl, deletePath, createPath, createBody }) {
+  const localChecksum = crypto.createHash("md5").update(data).digest("hex");
+  let existingId = null;
+  try {
+    const cur = await ascGet(getExistingUrl);
+    const ex = cur?.data;
+    if (ex?.id) {
+      existingId = ex.id;
+      if (ex.attributes?.sourceFileChecksum === localChecksum && ex.attributes?.assetDeliveryState?.state !== "PROCESSING_FAILED") {
+        return { id: existingId, action: "unchanged" };
+      }
     }
-  });
+  } catch { /* no existing screenshot — fall through to create */ }
+  if (existingId) {
+    await ascDelete(`${deletePath}/${existingId}`);
+  }
+  const created = await ascPost(createPath, createBody);
   const id = created.data.id;
   const ops = created.data.attributes?.uploadOperations || [];
-  // 2) PUT each chunk per upload operation.
   for (const op of ops) {
     const headers = {};
     for (const h of op.requestHeaders || []) headers[h.name] = h.value;
@@ -815,38 +825,46 @@ async function uploadReviewScreenshotForSub(subId, filePath) {
     const res = await fetch(op.url, { method: op.method, headers, body: slice });
     if (!res.ok) throw new Error(`screenshot chunk upload failed: ${res.status}`);
   }
-  // 3) PATCH the resource to mark upload complete.
-  const checksum = crypto.createHash("md5").update(data).digest("hex");
-  await ascPatch(`/v1/subscriptionAppStoreReviewScreenshots/${id}`, {
-    data: { type: "subscriptionAppStoreReviewScreenshots", id, attributes: { uploaded: true, sourceFileChecksum: checksum } }
+  await ascPatch(`${deletePath}/${id}`, {
+    data: { type: createBody.data.type, id, attributes: { uploaded: true, sourceFileChecksum: localChecksum } },
   });
-  return id;
+  return { id, action: existingId ? "replaced" : "created" };
+}
+
+async function uploadReviewScreenshotForSub(subId, filePath) {
+  const data = await fs.readFile(filePath);
+  const fileName = path.basename(filePath);
+  return uploadReviewScreenshot({
+    data, fileName,
+    getExistingUrl: `/v1/subscriptions/${subId}/appStoreReviewScreenshot`,
+    deletePath: "/v1/subscriptionAppStoreReviewScreenshots",
+    createPath: "/v1/subscriptionAppStoreReviewScreenshots",
+    createBody: {
+      data: {
+        type: "subscriptionAppStoreReviewScreenshots",
+        attributes: { fileName, fileSize: data.length },
+        relationships: { subscription: { data: { type: "subscriptions", id: subId } } },
+      },
+    },
+  });
 }
 
 async function uploadReviewScreenshotForIap(iapId, filePath) {
   const data = await fs.readFile(filePath);
   const fileName = path.basename(filePath);
-  const created = await ascPost("/v1/inAppPurchaseAppStoreReviewScreenshots", {
-    data: {
-      type: "inAppPurchaseAppStoreReviewScreenshots",
-      attributes: { fileName, fileSize: data.length },
-      relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: iapId } } },
-    }
+  return uploadReviewScreenshot({
+    data, fileName,
+    getExistingUrl: `/v2/inAppPurchases/${iapId}/appStoreReviewScreenshot`,
+    deletePath: "/v1/inAppPurchaseAppStoreReviewScreenshots",
+    createPath: "/v1/inAppPurchaseAppStoreReviewScreenshots",
+    createBody: {
+      data: {
+        type: "inAppPurchaseAppStoreReviewScreenshots",
+        attributes: { fileName, fileSize: data.length },
+        relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: iapId } } },
+      },
+    },
   });
-  const id = created.data.id;
-  const ops = created.data.attributes?.uploadOperations || [];
-  for (const op of ops) {
-    const headers = {};
-    for (const h of op.requestHeaders || []) headers[h.name] = h.value;
-    const slice = data.subarray(op.offset, op.offset + op.length);
-    const res = await fetch(op.url, { method: op.method, headers, body: slice });
-    if (!res.ok) throw new Error(`screenshot chunk upload failed: ${res.status}`);
-  }
-  const checksum = crypto.createHash("md5").update(data).digest("hex");
-  await ascPatch(`/v1/inAppPurchaseAppStoreReviewScreenshots/${id}`, {
-    data: { type: "inAppPurchaseAppStoreReviewScreenshots", id, attributes: { uploaded: true, sourceFileChecksum: checksum } }
-  });
-  return id;
 }
 
 function resolveScreenshot(config, productId) {
@@ -914,8 +932,8 @@ async function main() {
       if (shot) {
         try {
           await fs.access(shot);
-          await uploadReviewScreenshotForSub(subId, shot);
-          ok(`  Review screenshot uploaded (${path.basename(shot)})`);
+          const r = await uploadReviewScreenshotForSub(subId, shot);
+          ok(`  Review screenshot ${r.action} (${path.basename(shot)})`);
         } catch (e) { warn(`  Review screenshot skipped: ${e.message}`); }
       }
     }
@@ -941,8 +959,8 @@ async function main() {
     if (shot) {
       try {
         await fs.access(shot);
-        await uploadReviewScreenshotForIap(iapId, shot);
-        ok(`Review screenshot uploaded (${path.basename(shot)})`);
+        const r = await uploadReviewScreenshotForIap(iapId, shot);
+        ok(`Review screenshot ${r.action} (${path.basename(shot)})`);
       } catch (e) { warn(`Review screenshot skipped: ${e.message}`); }
     }
   }
