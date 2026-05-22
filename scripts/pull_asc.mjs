@@ -51,9 +51,24 @@ export async function pullFromAsc(appId) {
       group_level: s.attributes.groupLevel,
     }));
     subs.push(...groupSubs);
+    // Pull group localizations so they round-trip (push writes them via
+    // upsertGroupLocalizations using the same { locale: { name } } shape).
+    let localizations = {};
+    try {
+      const locResp = await ascGetAll(
+        `/v1/subscriptionGroups/${g.id}/subscriptionGroupLocalizations`, { limit: 200 });
+      for (const d of locResp.data || []) {
+        const a = d.attributes || {};
+        if (a.locale && a.name) localizations[a.locale] = { name: a.name };
+      }
+    } catch (e) {
+      console.warn(`pull group localizations(${g.attributes?.referenceName}): ${e.message}`);
+    }
     groups.push({
+      apple_id: g.id, // Apple-managed group ID — used by push for rename-stable lookup
       reference_name: g.attributes.referenceName,
       product_ids: groupSubs.map(s => s.product_id),
+      ...(Object.keys(localizations).length ? { localizations } : {}),
     });
   }
 
@@ -85,6 +100,7 @@ export async function pullFromAsc(appId) {
     const px = pricesByProduct.get(s.product_id) || { base_usd: 0, per_country: {} };
     const days = PERIOD_DAYS[s.subscription_period] || null;
     const intro = introBySubId.get(s.id);
+    const hasOverrides = intro?.overrides && Object.keys(intro.overrides).length > 0;
     products.push({
       product_id: s.product_id,
       reference_name: s.reference_name,
@@ -94,7 +110,8 @@ export async function pullFromAsc(appId) {
       base_price_usd: px.base_usd || 0,
       asc_prices: px.per_country,
       localizations: locs,
-      ...(intro ? { intro_offer: intro } : {}),
+      ...(intro?.default ? { intro_offer: intro.default } : {}),
+      ...(hasOverrides ? { intro_offer_overrides: intro.overrides } : {}),
     });
   }
 
@@ -156,42 +173,85 @@ async function pullSubPrices(s, pricesByProduct) {
   } catch {}
 }
 
-// Read the active introductory offer for a subscription, if any.
+// Read introductory offers for a subscription, splitting them into a default
+// (the most common always-on tuple) plus per-territory overrides so the pricing
+// model can round-trip per-country differences.
 //
-// Apple's model: up to one `subscriptionIntroductoryOffer` record per territory
-// (max 175). Records are independent — you can have FREE_TRIAL in 100 countries
-// and nothing in the other 75. Our pricing.json model only stores one offer per
-// product, so we summarise the territory map to the most common
-// (offerMode, duration, numberOfPeriods) tuple across always-on records
-// (endDate=null). Time-limited offers (endDate set) are skipped because they
-// can't round-trip through push (push creates always-on records).
+// Apple's data: up to one `subscriptionIntroductoryOffer` per (sub, territory),
+// each carrying its own (offerMode, duration, numberOfPeriods). Time-limited
+// offers (endDate set) are skipped — push only creates always-on records.
 //
-// `startDate` is always set by Apple at creation time; it does not indicate a
-// limited offer, so it's not used for filtering.
+// Output stored as `{ default, overrides }`:
+//   default       = majority tuple (or undefined if no offers exist anywhere)
+//   overrides[t]  = { mode, duration, periods } when territory's tuple ≠ default
+//
+// We deliberately do NOT mark "no offer in territory X" overrides — the model
+// treats absence of an override as "use default everywhere the sub is available".
+// To explicitly disable the offer for a country, the user sets the override to
+// `null` manually (and push will leave that country empty).
 async function pullSubIntroOffer(s, introBySubId) {
+  let r;
   try {
-    const r = await ascGetAll(`/v1/subscriptions/${s.id}/introductoryOffers`, { limit: 200 });
-    const counts = new Map();
-    for (const d of (r.data || [])) {
-      const a = d.attributes || {};
-      if (a.endDate) continue;
-      if (!a.offerMode || !a.duration) continue;
-      const periods = Number.isFinite(a.numberOfPeriods) ? a.numberOfPeriods : 1;
-      const key = `${a.offerMode}|${a.duration}|${periods}`;
-      counts.set(key, (counts.get(key) || 0) + 1);
+    r = await ascGetAll(`/v1/subscriptions/${s.id}/introductoryOffers`,
+      { include: "territory,subscriptionPricePoint", limit: 200 });
+  } catch (e) {
+    console.warn(`pullSubIntroOffer(${s.product_id || s.id}): ${e.message}`);
+    return;
+  }
+  // Build pricePointId → customerPrice map from included resources. Apple uses
+  // local currency in customerPrice; we treat USA's record as the canonical USD
+  // amount and stamp it onto the default tuple (for PAYG/PUF round-trip).
+  const ppPriceById = new Map();
+  for (const inc of (r.included || [])) {
+    if (inc.type !== "subscriptionPricePoints") continue;
+    const amt = parseFloat(inc.attributes?.customerPrice);
+    if (Number.isFinite(amt)) ppPriceById.set(inc.id, amt);
+  }
+  const byTerritory = new Map(); // iso3 → tuple-with-optional-price
+  const counts = new Map();
+  for (const d of (r.data || [])) {
+    const a = d.attributes || {};
+    const t = d.relationships?.territory?.data?.id;
+    if (!t) continue;
+    if (a.endDate) continue;
+    if (!a.offerMode || !a.duration) continue;
+    const periods = Number.isFinite(a.numberOfPeriods) ? a.numberOfPeriods : 1;
+    const tuple = { mode: a.offerMode, duration: a.duration, periods };
+    const ppId = d.relationships?.subscriptionPricePoint?.data?.id;
+    if (ppId && ppPriceById.has(ppId)) tuple._localPrice = ppPriceById.get(ppId);
+    byTerritory.set(t, tuple);
+    const key = `${tuple.mode}|${tuple.duration}|${tuple.periods}`;
+    counts.set(key, (counts.get(key) || 0) + 1);
+  }
+  if (!counts.size) return;
+  let bestKey = null, bestCount = -1;
+  for (const [key, count] of counts) {
+    if (count > bestCount) { bestKey = key; bestCount = count; }
+  }
+  const [mode, duration, periodsStr] = bestKey.split("|");
+  const defaultTuple = { mode, duration, periods: parseInt(periodsStr, 10) || 1 };
+  // For PAYG/PUF default, stamp USD intro price from USA's record (its
+  // customerPrice is in USD because USA's currency is USD).
+  if (mode !== "FREE_TRIAL") {
+    const usaTuple = byTerritory.get("USA");
+    if (usaTuple && Number.isFinite(usaTuple._localPrice)) {
+      defaultTuple.price_usd = usaTuple._localPrice;
     }
-    if (!counts.size) return;
-    let best = null, bestCount = -1;
-    for (const [key, count] of counts) {
-      if (count > bestCount) { best = key; bestCount = count; }
+  }
+  const overrides = {};
+  for (const [t, tuple] of byTerritory) {
+    const tupleClean = { mode: tuple.mode, duration: tuple.duration, periods: tuple.periods };
+    if (tuple.mode !== defaultTuple.mode
+        || tuple.duration !== defaultTuple.duration
+        || tuple.periods !== defaultTuple.periods) {
+      // Different tuple — capture as override. We don't currently capture
+      // per-territory custom intro prices for PAYG/PUF overrides; the override
+      // tuple gets mode/duration/periods only. Re-pushing such an override
+      // requires the user to set price_usd manually.
+      overrides[t] = tupleClean;
     }
-    const [mode, duration, periods] = best.split("|");
-    introBySubId.set(s.id, {
-      mode,
-      duration,
-      periods: parseInt(periods, 10) || 1,
-    });
-  } catch {}
+  }
+  introBySubId.set(s.id, { default: defaultTuple, overrides });
 }
 
 async function pullIapPrices(it, pricesByProduct) {
@@ -377,6 +437,9 @@ export function diffDocs(current, merged) {
     const bIntro = b.intro_offer ? `${b.intro_offer.mode}/${b.intro_offer.duration}/${b.intro_offer.periods || 1}` : "(none)";
     const aIntro = a.intro_offer ? `${a.intro_offer.mode}/${a.intro_offer.duration}/${a.intro_offer.periods || 1}` : "(none)";
     if (bIntro !== aIntro) fieldChanges.push(["intro_offer", bIntro, aIntro]);
+    const bOvCount = Object.keys(b.intro_offer_overrides || {}).length;
+    const aOvCount = Object.keys(a.intro_offer_overrides || {}).length;
+    if (bOvCount !== aOvCount) fieldChanges.push(["intro_offer_overrides.count", bOvCount, aOvCount]);
     if (fieldChanges.length) changed.push({ product_id: pid, changes: fieldChanges });
   }
   let appInfoChange = null;

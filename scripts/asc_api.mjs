@@ -138,7 +138,10 @@ async function request(method, pathOrUrl, { params, body, retries = 4 } = {}) {
 export async function ascGet(p, params) { return request("GET", p, { params }); }
 export async function ascPost(p, body) { return request("POST", p, { body }); }
 export async function ascPatch(p, body) { return request("PATCH", p, { body }); }
-export async function ascDelete(p) { return request("DELETE", p); }
+// DELETE with optional body — used by bulk-relationship endpoints (e.g.
+// /v1/subscriptions/{id}/relationships/introductoryOffers) that take an array
+// of ID linkages to remove. Plain item delete still works: ascDelete(path).
+export async function ascDelete(p, body) { return request("DELETE", p, { body }); }
 
 // Paginated GET — follows `links.next` until exhausted, merging `data` and `included`.
 export async function ascGetAll(p, params) {

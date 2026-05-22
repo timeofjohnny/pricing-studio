@@ -133,6 +133,11 @@
   td.price-cell { cursor: pointer; }
   td.price-cell:hover { background: rgba(244, 72, 61, 0.05); }
   td.price-cell.diff { color: var(--accent); font-weight: 500; }
+  td.intro-summary { font-size: 11px; padding: 4px 6px; font-variant-numeric: tabular-nums; }
+  td.intro-summary .intro-line { line-height: 1.35; white-space: nowrap; }
+  td.intro-summary .intro-line.default { color: var(--muted); }
+  td.intro-summary .intro-line.override { color: var(--warn); font-weight: 500; }
+  td.intro-summary .intro-line.none { color: var(--muted); opacity: 0.45; }
   td.region { color: var(--muted); font-size: 11px; }
   td.name-ru { font-weight: 500; }
   td.name-en { color: var(--muted); font-size: 11px; }
@@ -378,6 +383,30 @@
     <input type="number" id="bulk-coef" step="0.05" min="0.1" max="2" />
   </label>
   <button id="btn-bulk-apply">Apply to selected</button>
+  <span style="opacity:0.4">·</span>
+  <label>Set intro
+    <select id="bulk-intro-product" style="font-size:11px"></select>
+    <select id="bulk-intro-mode" style="font-size:11px">
+      <option value="">(none — no offer)</option>
+      <option value="FREE_TRIAL">FREE_TRIAL</option>
+      <option value="PAY_AS_YOU_GO">PAY_AS_YOU_GO</option>
+      <option value="PAY_UP_FRONT">PAY_UP_FRONT</option>
+      <option value="__reset__">↺ reset to default</option>
+    </select>
+    <select id="bulk-intro-duration" style="font-size:11px">
+      <option value="THREE_DAYS">THREE_DAYS</option>
+      <option value="ONE_WEEK">ONE_WEEK</option>
+      <option value="TWO_WEEKS">TWO_WEEKS</option>
+      <option value="ONE_MONTH">ONE_MONTH</option>
+      <option value="TWO_MONTHS">TWO_MONTHS</option>
+      <option value="THREE_MONTHS">THREE_MONTHS</option>
+      <option value="SIX_MONTHS">SIX_MONTHS</option>
+      <option value="ONE_YEAR">ONE_YEAR</option>
+    </select>
+    <input type="number" id="bulk-intro-periods" min="1" max="12" value="1" style="width:48px" />
+    <input type="number" id="bulk-intro-price-usd" step="0.01" min="0" placeholder="$ (PAYG/PUF)" style="width:90px" title="Intro price USD — required for PAY_AS_YOU_GO / PAY_UP_FRONT" />
+  </label>
+  <button id="btn-bulk-intro-apply">Apply intro</button>
   <button id="btn-deselect" class="ghost">Deselect</button>
 </div>
 
@@ -479,6 +508,11 @@
             <option value="ONE_YEAR">ONE_YEAR</option>
           </select>
           <input type="number" id="mp-intro-periods" min="1" max="12" placeholder="Periods" />
+        </div>
+        <div style="margin-top:6px">
+          <label style="font-size:11px; color:var(--muted)">Intro price USD (required for PAY_AS_YOU_GO / PAY_UP_FRONT)
+            <input type="number" id="mp-intro-price-usd" step="0.01" min="0" placeholder="e.g. 2.99" style="width:90px; margin-left:6px" />
+          </label>
         </div>
       </div>
       <div class="field">
@@ -771,6 +805,8 @@ const state = {
   tiers: {},                     // Apple price-point catalog per currency (loaded once)
   edits: new Map(),
   priceEdits: new Map(),         // "<productKey>:<iso3>" -> local-currency amount (override)
+  introEdits: new Map(),         // "<productKey>:<iso3>" -> { mode, duration, periods } | null (per-country intro offer override; null = no offer)
+  pendingPreset: null,           // { source, applied_at } — staged preset name to write into _index_strategy on save
   productEdits: new Map(),       // pid -> partial product object (overlay)
   productDeletes: new Set(),     // pid → pending delete
   productAdds: [],               // new products (not yet saved)
@@ -834,7 +870,7 @@ function effPrivacyUrl() {
 }
 
 function totalDirty() {
-  return state.edits.size + state.priceEdits.size + state.productEdits.size + state.productDeletes.size
+  return state.edits.size + state.priceEdits.size + state.introEdits.size + state.productEdits.size + state.productDeletes.size
        + state.productAdds.length + state.groupEdits.size + state.groupDeletes.size
        + state.groupAdds.length + (state.appInfoEdit ? 1 : 0)
        + (state.screenshotPath ? 1 : 0)
@@ -1096,12 +1132,32 @@ function updatePriceCellsForCountry(cc) {
   }
 }
 
+// Partial update for every visible row's cell in a single product column.
+// Used when base_price_usd changes — base affects every country at once, but
+// we can't full-render() without destroying the focused base input.
+function updatePriceCellsForProduct(productKey) {
+  const tbody = document.getElementById('tbody');
+  for (const r of state.rows) {
+    const td = tbody.querySelector(`td.price-cell[data-cc="${r.country}"][data-product-key="${productKey}"]`);
+    if (!td) continue;
+    const cell = r[productKey] || { usd: 0, local: '—' };
+    const editKey = `${productKey}:${r.country}`;
+    const edited = state.priceEdits.get(editKey);
+    const displayLocal = edited != null ? fmtPriceLocal(edited, r.currency) : previewCell(cell, productKey, r);
+    td.innerHTML = displayLocal;
+    const isDiff = edited != null || displayLocal !== cell.local;
+    td.classList.toggle('diff', isDiff);
+  }
+}
+
 // Single source of truth for clearing every pending-edit collection. Called from
 // btn-reset, save success, app-switch, history/restore, import, preset apply,
 // wizard create, app-delete. Any new edit-tracking field MUST also reset here.
 function resetAllEdits() {
   state.edits.clear();
   state.priceEdits.clear();
+  state.introEdits.clear();
+  state.pendingPreset = null;
   state.productEdits.clear();
   state.productDeletes.clear();
   state.productAdds.length = 0;
@@ -1166,7 +1222,6 @@ function snapToTier(amount, currency) {
 function previewCell(currentObj, productKey, r) {
   if (!currentObj) return '';
   const currLocal = currentObj.local;
-  const currUsd = currentObj.usd;
   const oldCoef = r.coefficient;
   const newCoef = effCoef(r);
   const pid = productIdForKey(productKey);
@@ -1176,18 +1231,19 @@ function previewCell(currentObj, productKey, r) {
   if (Math.abs(newCoef - oldCoef) < 1e-9 && Math.abs(newBase - oldBase) < 1e-9) {
     return currLocal;
   }
-  const oldProd = oldBase * oldCoef;
-  const newProd = newBase * newCoef;
-  if (oldProd === 0) return currLocal;
-  const scale = newProd / oldProd;
   const m = currLocal.match(/^([\d,.\s]+)\s*(\S+)$/);
   if (!m) return currLocal;
   const oldNum = parseFloat(m[1].replace(/[,\s]/g, ''));
   const curr = m[2];
-  // Apply the same Apple-tier + charm snap that scripts/regen_pricing.mjs uses,
-  // so preview matches what Save will actually write.
-  const snapped = snapToTier(oldNum * scale, curr);
-  // If snap lands on the same price, there's nothing to preview — return plain cell.
+  // Compute from scratch (newBase × newCoef × fx_to_usd) instead of scaling from
+  // oldNum. The scaling approach gives a wrong answer when the displayed price
+  // came from local_prices (e.g. after Pull from ASC, where tier coefs are
+  // medians across products and don't match any single product's local price
+  // exactly). Save runs regen which uses base×coef×fx directly, so this matches.
+  const fx = Number(r.fx_to_usd) || 1;
+  const rawLocal = newBase * newCoef * fx;
+  if (!Number.isFinite(rawLocal) || rawLocal <= 0) return currLocal;
+  const snapped = snapToTier(rawLocal, curr);
   if (Math.abs(snapped - oldNum) < 1e-6) return currLocal;
   const newStr = ZERO_DEC.has(curr) ? `${Math.round(snapped)} ${curr}` : `${snapped.toFixed(2)} ${curr}`;
   const pct = (snapped - oldNum) / oldNum * 100;
@@ -1197,9 +1253,24 @@ function previewCell(currentObj, productKey, r) {
 
 function renderProductHeaders() {
   const headRow = document.getElementById('thead-row');
-  // Remove previous product <th>s (everything with data-product-col attr)
-  headRow.querySelectorAll('th[data-product-col]').forEach(el => el.remove());
+  headRow.querySelectorAll('th[data-product-col], th[data-intro-col]').forEach(el => el.remove());
   const products = effProducts();
+  // Intro column sits BEFORE the price columns so it stays close to the
+  // country/coef block. Only rendered when at least one product is a sub.
+  // Explicit width is required because the table uses `table-layout: fixed`
+  // (which gives a column 0px when no width is set), and the global
+  // freezeNaturalWidths() pass already ran on the static thead before this
+  // column existed.
+  if (products.some(p => p.type === 'subscription')) {
+    const introTh = document.createElement('th');
+    introTh.dataset.introCol = '_all';
+    introTh.title = 'Introductory offers per product (edit via selection bar)';
+    introTh.textContent = 'Intro offers';
+    const storedW = (loadColWidths() || {})['_intro_all'];
+    introTh.style.width = (storedW ? storedW : 160) + 'px';
+    introTh.dataset.sort = '_intro_all'; // for resize-handle persistence
+    headRow.appendChild(introTh);
+  }
   for (const p of products) {
     const key = productSlug(p.product_id);
     const label = productLabel(p);
@@ -1211,8 +1282,51 @@ function renderProductHeaders() {
     th.innerHTML = `${label} <span class="arrow">↕</span>`;
     headRow.appendChild(th);
   }
-  // Add resize handles to every th (incl. the static ones)
   attachResizeHandles();
+}
+
+// ===== Intro-offer helpers =====
+const INTRO_DURATION_SHORT = {
+  THREE_DAYS:  '3d',  ONE_WEEK:     '1w',  TWO_WEEKS:   '2w',  ONE_MONTH:   '1mo',
+  TWO_MONTHS:  '2mo', THREE_MONTHS: '3mo', SIX_MONTHS:  '6mo', ONE_YEAR:    '1y',
+};
+const INTRO_MODE_SHORT = { FREE_TRIAL: 'FT', PAY_AS_YOU_GO: 'PAYG', PAY_UP_FRONT: 'PUF' };
+const INTRO_DURATIONS = ['THREE_DAYS','ONE_WEEK','TWO_WEEKS','ONE_MONTH','TWO_MONTHS','THREE_MONTHS','SIX_MONTHS','ONE_YEAR'];
+const INTRO_MODES = ['FREE_TRIAL','PAY_AS_YOU_GO','PAY_UP_FRONT'];
+
+function fmtIntroShort(tuple) {
+  if (!tuple) return '—';
+  const d = INTRO_DURATION_SHORT[tuple.duration] || tuple.duration;
+  const m = INTRO_MODE_SHORT[tuple.mode] || tuple.mode;
+  const p = (tuple.periods || 1) > 1 ? `×${tuple.periods}` : '';
+  const price = (tuple.mode !== 'FREE_TRIAL' && tuple.price_usd > 0) ? ` $${tuple.price_usd}` : '';
+  return `${d} ${m}${p}${price}`;
+}
+
+// Effective intro for (product, country): introEdits override, then product.intro_offer_overrides,
+// then product.intro_offer (default). `null` is a valid value meaning "no offer in this territory".
+function effectiveIntro(pid, cc) {
+  const editKey = `${productSlug(pid)}:${cc}`;
+  if (state.introEdits.has(editKey)) return state.introEdits.get(editKey);
+  const p = effProducts().find(x => x.product_id === pid);
+  if (!p) return null;
+  const overrides = p.intro_offer_overrides;
+  if (overrides && cc in overrides) return overrides[cc];
+  return p.intro_offer || null;
+}
+
+// True if the current effective value for (product, country) is an override
+// (anything different from the product's default `intro_offer`).
+function introIsOverride(pid, cc) {
+  const eff = effectiveIntro(pid, cc);
+  const p = effProducts().find(x => x.product_id === pid);
+  const def = p?.intro_offer || null;
+  if (eff === def) return false;
+  if (!eff && !def) return false;
+  if (!eff || !def) return true;
+  return eff.mode !== def.mode || eff.duration !== def.duration
+    || (eff.periods || 1) !== (def.periods || 1)
+    || (Number(eff.price_usd) || 0) !== (Number(def.price_usd) || 0);
 }
 
 // Resizable columns: drag the right edge of any <th> to change its width.
@@ -1289,6 +1403,7 @@ function render() {
     }
   }
   renderProductHeaders();
+  refreshBulkIntroProductPicker();
   const rows = visibleRows();
   document.getElementById('visible-count').textContent = `${rows.length} of ${state.rows.length} visible`;
   document.getElementById('stats').textContent =
@@ -1304,6 +1419,7 @@ function render() {
     const dirty = state.edits.has(r.country);
 
     let priceCells = '';
+    const products = effProducts();
     for (const key of pKeys) {
       const cell = r[key] || { usd: 0, local: '—' };
       const editKey = `${key}:${r.country}`;
@@ -1311,6 +1427,19 @@ function render() {
       const displayLocal = edited != null ? fmtPriceLocal(edited, r.currency) : previewCell(cell, key, r);
       const dirtyClass = edited != null ? ' diff' : (displayLocal !== cell.local ? ' diff' : '');
       priceCells += `<td class="right${dirtyClass} price-cell" data-product-key="${key}" data-cc="${r.country}" data-currency="${r.currency}" title="Click to override from Apple tier list">${displayLocal}</td>`;
+    }
+    // Single trailing intro-offers cell: one short line per subscription product.
+    const subs = products.filter(p => p.type === 'subscription');
+    let introCell = '';
+    if (subs.length) {
+      const lines = subs.map(p => {
+        const key = productSlug(p.product_id);
+        const eff = effectiveIntro(p.product_id, r.country);
+        const isOverride = introIsOverride(p.product_id, r.country);
+        const cls = eff === null ? 'none' : (isOverride ? 'override' : 'default');
+        return `<div class="intro-line ${cls}" data-key="${key}">${escapeHtml(key)}: ${fmtIntroShort(eff)}</div>`;
+      }).join('');
+      introCell = `<td class="intro-summary" data-cc="${r.country}">${lines}</td>`;
     }
 
     tr.innerHTML = `
@@ -1324,12 +1453,14 @@ function render() {
       <td class="right"><input class="coef ${dirty ? 'dirty' : ''}"
             type="number" step="0.01" min="0.05" max="2"
             value="${coef.toFixed(2)}" data-cc="${r.country}" /></td>
+      ${introCell}
       ${priceCells}
     `;
     tbody.appendChild(tr);
   }
   updateSelectionBar();
   updateSaveButtons();
+  updatePresetInfo();
 }
 
 function updateSelectionBar() {
@@ -1365,6 +1496,7 @@ function updateSaveButtons() {
       parts.push(`${state.edits.size} coef [${[...state.edits.keys()].join(', ')}]`);
     }
     if (state.priceEdits.size) parts.push(`${state.priceEdits.size} price [${[...state.priceEdits.keys()].join(', ')}]`);
+    if (state.introEdits.size) parts.push(`${state.introEdits.size} intro [${[...state.introEdits.keys()].join(', ')}]`);
     if (state.productEdits.size) parts.push(`${state.productEdits.size} product edit`);
     if (state.productAdds.length) parts.push(`${state.productAdds.length} added product`);
     if (state.productDeletes.size) parts.push(`${state.productDeletes.size} deleted product`);
@@ -1408,6 +1540,7 @@ function openProductModal(productId) {
   document.getElementById('mp-intro-mode').value = p?.intro_offer?.mode ?? '';
   document.getElementById('mp-intro-duration').value = p?.intro_offer?.duration ?? '';
   document.getElementById('mp-intro-periods').value = p?.intro_offer?.periods ?? 1;
+  document.getElementById('mp-intro-price-usd').value = p?.intro_offer?.price_usd ?? '';
 
   // Screenshot mode + path
   const hasCustom = !!(p && p.review_screenshot);
@@ -1559,6 +1692,11 @@ document.getElementById('mp-save').addEventListener('click', () => {
   const introMode = document.getElementById('mp-intro-mode').value;
   const introDuration = document.getElementById('mp-intro-duration').value;
   const introPeriods = parseInt(document.getElementById('mp-intro-periods').value) || 1;
+  const introPriceUsdRaw = document.getElementById('mp-intro-price-usd').value;
+  const introPriceUsd = introPriceUsdRaw ? parseFloat(introPriceUsdRaw) : null;
+  if (introMode && introMode !== 'FREE_TRIAL' && !(introPriceUsd > 0)) {
+    toast(`${introMode} requires an intro price USD`, 'err'); return;
+  }
   const group = document.getElementById('mp-group').value;
 
   const locs = readProductLocalizations();
@@ -1574,8 +1712,39 @@ document.getElementById('mp-save').addEventListener('click', () => {
     localizations: locs,
   };
   if (type === 'subscription') product.subscription_period = period;
-  if (type === 'subscription' && introMode && introDuration) {
-    product.intro_offer = { mode: introMode, duration: introDuration, periods: introPeriods };
+  const newIntro = (type === 'subscription' && introMode && introDuration)
+    ? {
+        mode: introMode,
+        duration: introDuration,
+        periods: introPeriods,
+        ...(introMode !== 'FREE_TRIAL' && introPriceUsd > 0 ? { price_usd: introPriceUsd } : {}),
+      }
+    : null;
+  if (newIntro) product.intro_offer = newIntro;
+  // If the default intro_offer changes in this modal session, all per-country
+  // overrides become stale (they were deltas from the OLD default). Reset them
+  // so re-applying the default truly resets every country to the new default.
+  if (type === 'subscription') {
+    const existingProduct = state.editingProductId
+      ? effProducts().find(p => p.product_id === state.editingProductId)
+      : null;
+    const oldIntro = existingProduct?.intro_offer || null;
+    const sameIntro = (a, b) =>
+      (!a && !b) ||
+      (a && b && a.mode === b.mode && a.duration === b.duration && (a.periods || 1) === (b.periods || 1)
+        && (Number(a.price_usd) || 0) === (Number(b.price_usd) || 0));
+    if (!sameIntro(oldIntro, newIntro)) {
+      product.intro_offer_overrides = {};
+      const prefix = productSlug(pid) + ':';
+      let cleared = 0;
+      for (const k of [...state.introEdits.keys()]) {
+        if (k.startsWith(prefix)) { state.introEdits.delete(k); cleared++; }
+      }
+      const hadOvs = Object.keys(existingProduct?.intro_offer_overrides || {}).length;
+      if (hadOvs || cleared) {
+        toast(`Reset ${hadOvs + cleared} per-country intro override(s) — default changed`, 'ok');
+      }
+    }
   }
   // Per-product review screenshot (only if "custom" mode and a path is set)
   const customSS = document.getElementById('mp-ss-custom').checked;
@@ -1833,8 +2002,10 @@ document.addEventListener('input', e => {
       state.productEdits.set(pid, { ...cur, base_price_usd: val });
     }
     e.target.classList.toggle('dirty', state.productEdits.has(pid));
-    if (document.activeElement === e.target) { updateSaveButtons(); deferRenderOnBlur(e.target); }
-    else render();
+    // Live-update the product's price column without re-rendering the table —
+    // full render() would destroy the focused base input.
+    updateSaveButtons();
+    updatePriceCellsForProduct(productSlug(pid));
   }
   if (e.target.matches('#filter-text, #filter-coef-min, #filter-coef-max')) {
     state.filters.text = document.getElementById('filter-text').value;
@@ -1870,6 +2041,38 @@ document.addEventListener('click', e => {
   if (e.target.closest('.price-cell-clear')) return; // handled below
   openPriceCellEditor(cell);
 });
+
+// Apply a per-country intro-offer override to a set of countries (used by the
+// bulk-set control in the selection bar). Value semantics match `state.introEdits`:
+//   {mode, duration, periods} → use this tuple
+//   null                       → no offer in that country
+//   undefined                  → revert to the product's default
+function applyIntroBulk(productKey, value, countries) {
+  const pid = productIdForKey(productKey);
+  const product = effProducts().find(p => p.product_id === pid);
+  if (!product) return 0;
+  const def = product.intro_offer || null;
+  const ovs = product.intro_offer_overrides || {};
+  const same = (a, b) => (!a && !b) || (
+    a && b && a.mode === b.mode && a.duration === b.duration && (a.periods || 1) === (b.periods || 1)
+    && (Number(a.price_usd) || 0) === (Number(b.price_usd) || 0)
+  );
+  let applied = 0;
+  for (const cc of countries) {
+    const editKey = `${productKey}:${cc}`;
+    if (value === undefined) {
+      // revert override → no entry; only meaningful if disk had one
+      if (cc in ovs) state.introEdits.set(editKey, undefined);
+      else state.introEdits.delete(editKey);
+    } else {
+      const onDisk = cc in ovs ? ovs[cc] : def;
+      if (same(value, onDisk)) state.introEdits.delete(editKey);
+      else state.introEdits.set(editKey, value);
+    }
+    applied++;
+  }
+  return applied;
+}
 
 function openPriceCellEditor(cell) {
   const productKey = cell.dataset.productKey;
@@ -1960,6 +2163,45 @@ document.getElementById('btn-bulk-apply').addEventListener('click', () => {
   render();
 });
 
+// Populate the bulk intro product dropdown with current subscription products.
+// Called from render() since the product list can change (templates, edits).
+function refreshBulkIntroProductPicker() {
+  const sel = document.getElementById('bulk-intro-product');
+  if (!sel) return;
+  const subs = effProducts().filter(p => p.type === 'subscription');
+  const prev = sel.value;
+  sel.innerHTML = subs.map(p => {
+    const key = productSlug(p.product_id);
+    return `<option value="${escapeHtml(key)}">${escapeHtml(key)}</option>`;
+  }).join('');
+  if (prev && subs.some(p => productSlug(p.product_id) === prev)) sel.value = prev;
+}
+
+document.getElementById('btn-bulk-intro-apply').addEventListener('click', () => {
+  if (!state.selected.size) { toast('Select countries first', 'err'); return; }
+  const productKey = document.getElementById('bulk-intro-product').value;
+  if (!productKey) { toast('Pick a subscription product', 'err'); return; }
+  const mode = document.getElementById('bulk-intro-mode').value;
+  let value;
+  if (mode === '__reset__') { value = undefined; }
+  else if (mode === '') { value = null; }
+  else {
+    const duration = document.getElementById('bulk-intro-duration').value;
+    const periods = parseInt(document.getElementById('bulk-intro-periods').value, 10) || 1;
+    const priceUsdRaw = document.getElementById('bulk-intro-price-usd').value;
+    const priceUsd = priceUsdRaw ? parseFloat(priceUsdRaw) : null;
+    if (mode !== 'FREE_TRIAL' && !(priceUsd > 0)) {
+      toast(`${mode} requires an intro price USD`, 'err'); return;
+    }
+    value = { mode, duration, periods, ...(priceUsd > 0 ? { price_usd: priceUsd } : {}) };
+  }
+  const n = applyIntroBulk(productKey, value, [...state.selected]);
+  const label = value === undefined ? 'reset' : (value === null ? 'no offer' : fmtIntroShort(value));
+  toast(`Set ${productKey} intro → ${label} on ${n} countries`, 'ok');
+  updateSaveButtons();
+  render();
+});
+
 document.getElementById('btn-deselect').addEventListener('click', () => {
   state.selected.clear(); render();
 });
@@ -2016,6 +2258,22 @@ async function save() {
   }
   for (const k of Object.keys(doc.tiers)) if (!doc.tiers[k].length) delete doc.tiers[k];
 
+  // Base-price changes invalidate every per-country `local_prices` row for the
+  // affected product — those rows were computed from the OLD base, and regen
+  // treats existing local_prices as authoritative (it doesn't recompute from
+  // base+coef when a row is set). Wipe the whole map so regen rebuilds it from
+  // the new base × coef × fx. Per-cell overrides set in this same save are
+  // re-applied below (after this block) so they still win.
+  for (const [pid, edit] of state.productEdits.entries()) {
+    if (!('base_price_usd' in edit)) continue;
+    const original = (state.doc.products || []).find(p => p.product_id === pid);
+    const oldBase = Number(original?.base_price_usd) || 0;
+    const newBase = Number(edit.base_price_usd) || 0;
+    if (Math.abs(newBase - oldBase) < 1e-9) continue;
+    const product = doc.products.find(p => p.product_id === pid);
+    if (product) delete product.local_prices;
+  }
+
   // Per-cell price overrides → write into product.local_prices[country].
   // pidByKey resolves "weekly" → "com.example.app.weekly" so we update the right product.
   if (state.priceEdits.size > 0) {
@@ -2033,6 +2291,30 @@ async function save() {
     }
   }
 
+  // Per-country intro offer overrides → write into product.intro_offer_overrides[country].
+  // Value semantics:
+  //   { mode, duration, periods } → use this tuple for the country
+  //   null                        → no offer in this country
+  //   undefined                   → remove the override (revert to default)
+  if (state.introEdits.size > 0) {
+    const pidByKey = {};
+    for (const p of doc.products) pidByKey[productSlug(p.product_id)] = p.product_id;
+    for (const [editKey, value] of state.introEdits.entries()) {
+      const [productKey, cc] = editKey.split(':');
+      const product = doc.products.find(p => p.product_id === pidByKey[productKey]);
+      if (!product) continue;
+      if (value === undefined) {
+        if (product.intro_offer_overrides && cc in product.intro_offer_overrides) {
+          delete product.intro_offer_overrides[cc];
+          if (Object.keys(product.intro_offer_overrides).length === 0) delete product.intro_offer_overrides;
+        }
+      } else {
+        product.intro_offer_overrides = product.intro_offer_overrides || {};
+        product.intro_offer_overrides[cc] = value;
+      }
+    }
+  }
+
   try {
     const res = await fetch('/api/save', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -2044,6 +2326,7 @@ async function save() {
         review_screenshot: doc.review_screenshot,
         app_id: state.docFieldEdits?.app_id ?? doc.app_id,
         bundle_id: state.docFieldEdits?.bundle_id ?? doc.bundle_id,
+        ...(state.pendingPreset ? { _index_strategy: state.pendingPreset } : {}),
       }),
     });
     if (!res.ok) {
@@ -2452,25 +2735,55 @@ function updatePresetInfo() {
     parts.push('No default preset set.');
   }
   if (strat?.source) parts.push(`Active app uses: <b>${escapeHtml(strat.source)}</b> (applied ${strat.applied_at}).`);
+  if (state.pendingPreset?.source) {
+    parts.push(`<span style="color:var(--warn)">Pending: would switch to <b>${escapeHtml(state.pendingPreset.source)}</b> on Save.</span>`);
+  }
   info.innerHTML = parts.join('<br>');
 }
 
+// Apply preset = stage a draft of per-country coefficient edits + remember
+// which preset is being applied. Nothing is written to disk until the user
+// clicks Save. Reuses state.edits so the table immediately shows diffs in
+// every changed country's price cells (via the existing previewCell pipeline).
 document.getElementById('btn-apply-preset').addEventListener('click', async () => {
   const slug = document.getElementById('preset-select').value;
   if (!slug) { toast('Pick a preset first', 'err'); return; }
-  if (totalDirty() > 0 && !confirm(`Discard ${totalDirty()} unsaved edit(s) and apply preset?`)) return;
+  if (totalDirty() > 0 && !confirm(`Discard ${totalDirty()} unsaved edit(s) and stage this preset instead?`)) return;
   const btn = document.getElementById('btn-apply-preset');
-  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Applying…';
+  btn.disabled = true; const old = btn.textContent; btn.textContent = 'Loading…';
   try {
-    const res = await fetch('/api/presets/apply', {
+    const res = await fetch('/api/presets/preview', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ slug }),
     });
     const data = await res.json();
-    if (!res.ok || !data.ok) { toast(`Apply failed: ${data.error || 'unknown'}`, 'err'); return; }
+    if (!res.ok || !data.ok) { toast(`Preview failed: ${data.error || 'unknown'}`, 'err'); return; }
+    // Build country → new coef map from the preset's tiers structure.
+    const newCoefByCountry = new Map();
+    for (const [coefStr, entries] of Object.entries(data.tiers || {})) {
+      const coef = parseFloat(coefStr);
+      if (!Number.isFinite(coef)) continue;
+      for (const e of (entries || [])) {
+        const cc = typeof e === 'string' ? e : e?.code;
+        if (cc) newCoefByCountry.set(cc, coef);
+      }
+    }
+    // Reset prior staging; populate state.edits only for countries whose new
+    // coef actually differs from the current stored coef (otherwise the diff
+    // pipeline would mark them dirty for no reason).
     resetAllEdits();
-    await load();
-    toast(`Applied preset ${slug}`, 'ok');
+    let changed = 0;
+    for (const r of state.rows) {
+      const newCoef = newCoefByCountry.get(r.country);
+      if (newCoef == null) continue;
+      if (Math.abs(newCoef - r.coefficient) < 1e-6) continue;
+      state.edits.set(r.country, newCoef);
+      changed++;
+    }
+    state.pendingPreset = { source: data.name, applied_at: new Date().toISOString().slice(0, 10) };
+    updateSaveButtons();
+    render();
+    toast(`Preview: "${data.name}" would change ${changed} countries. Click Save to apply.`, 'ok');
   } catch (err) {
     toast(`Network error: ${err.message}`, 'err');
   } finally { btn.disabled = false; btn.textContent = old; }

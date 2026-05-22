@@ -32,30 +32,62 @@ async function resolveActiveBundle() {
   return bundle;
 }
 
-// ---------- Lookups (return id or null) ----------
+// ---------- Lookups (return { id, name } or null) ----------
+// Returning the current Apple-side name (reference name) lets the caller diff
+// against the local desired name and PATCH if they differ. Without this,
+// `ensure*` would just skip-if-exists and never propagate reference-name edits.
 async function findGroupId(appId, referenceName) {
   const r = await ascGetAll(`/v1/apps/${appId}/subscriptionGroups`, { limit: 200 });
-  return r.data.find(d => d.attributes?.referenceName === referenceName)?.id || null;
+  const m = r.data.find(d => d.attributes?.referenceName === referenceName);
+  return m ? { id: m.id, name: m.attributes?.referenceName || "" } : null;
+}
+// Direct lookup by Apple-managed group ID. Used when pricing.json has
+// `apple_id` (set by pull), so renames don't break the next push.
+async function findGroupById(groupId) {
+  try {
+    const r = await ascGet(`/v1/subscriptionGroups/${groupId}`);
+    if (!r?.data) return null;
+    return { id: r.data.id, name: r.data.attributes?.referenceName || "" };
+  } catch { return null; }
 }
 async function findSubId(groupId, productId) {
   const r = await ascGetAll(`/v1/subscriptionGroups/${groupId}/subscriptions`, { limit: 200 });
-  return r.data.find(d => d.attributes?.productId === productId)?.id || null;
+  const m = r.data.find(d => d.attributes?.productId === productId);
+  return m ? { id: m.id, name: m.attributes?.name || "" } : null;
 }
 async function findIapId(appId, productId) {
   const r = await ascGetAll(`/v1/apps/${appId}/inAppPurchasesV2`, { limit: 200 });
-  return r.data.find(d => d.attributes?.productId === productId)?.id || null;
+  const m = r.data.find(d => d.attributes?.productId === productId);
+  return m ? { id: m.id, name: m.attributes?.name || "" } : null;
 }
-async function findSubLocId(subId, locale) {
+// Returns Map<locale, { id, name, description }>. One paginated GET per call;
+// upsert helpers below use this instead of N×find-by-locale (avoids O(n²) GETs).
+async function listSubLocalizations(subId) {
   const r = await ascGetAll(`/v1/subscriptions/${subId}/subscriptionLocalizations`, { limit: 200 });
-  return r.data.find(d => d.attributes?.locale === locale)?.id || null;
+  const out = new Map();
+  for (const d of r.data) {
+    const a = d.attributes || {};
+    if (a.locale) out.set(a.locale, { id: d.id, name: a.name || "", description: a.description || "" });
+  }
+  return out;
 }
-async function findIapLocId(iapId, locale) {
+async function listIapLocalizations(iapId) {
   const r = await ascGetAll(`/v2/inAppPurchases/${iapId}/inAppPurchaseLocalizations`, { limit: 200 });
-  return r.data.find(d => d.attributes?.locale === locale)?.id || null;
+  const out = new Map();
+  for (const d of r.data) {
+    const a = d.attributes || {};
+    if (a.locale) out.set(a.locale, { id: d.id, name: a.name || "", description: a.description || "" });
+  }
+  return out;
 }
-async function findGroupLocId(groupId, locale) {
+async function listGroupLocalizations(groupId) {
   const r = await ascGetAll(`/v1/subscriptionGroups/${groupId}/subscriptionGroupLocalizations`, { limit: 200 });
-  return r.data.find(d => d.attributes?.locale === locale)?.id || null;
+  const out = new Map();
+  for (const d of r.data) {
+    const a = d.attributes || {};
+    if (a.locale) out.set(a.locale, { id: d.id, name: a.name || "" });
+  }
+  return out;
 }
 
 // ---------- App-info Privacy URL ----------
@@ -82,9 +114,25 @@ async function setAppInfoPrivacyUrl(appId, locale, url) {
 }
 
 // ---------- Subscription groups ----------
-async function ensureGroup(appId, refName) {
-  const existing = await findGroupId(appId, refName);
-  if (existing) { ok(`Group exists: ${existing}`); return existing; }
+async function ensureGroup(appId, refName, appleId) {
+  // Prefer lookup by Apple-managed group ID (rename-stable), fall back to
+  // refName (used on first push when local doc has no apple_id yet).
+  let existing = appleId ? await findGroupById(appleId) : null;
+  if (!existing) existing = await findGroupId(appId, refName);
+  if (existing) {
+    ok(`Group exists: ${existing.id}`);
+    if (refName && existing.name !== refName) {
+      await ascPatch(`/v1/subscriptionGroups/${existing.id}`, {
+        data: {
+          type: "subscriptionGroups",
+          id: existing.id,
+          attributes: { referenceName: refName },
+        },
+      });
+      ok(`  Renamed group: "${existing.name}" → "${refName}"`);
+    }
+    return existing.id;
+  }
   const r = await ascPost("/v1/subscriptionGroups", {
     data: {
       type: "subscriptionGroups",
@@ -96,25 +144,59 @@ async function ensureGroup(appId, refName) {
   return r.data.id;
 }
 
+// Diff-driven sync: create missing locales, PATCH locales with stale names,
+// skip locales whose stored value already matches. Logs aggregate counts.
 async function upsertGroupLocalizations(groupId, locs) {
+  const existing = await listGroupLocalizations(groupId);
+  let created = 0, updated = 0, unchanged = 0;
   for (const [locale, payload] of Object.entries(locs || {})) {
-    const existing = await findGroupLocId(groupId, locale);
-    if (existing) continue;
-    await ascPost("/v1/subscriptionGroupLocalizations", {
+    const desiredName = payload.name || "";
+    const have = existing.get(locale);
+    if (!have) {
+      await ascPost("/v1/subscriptionGroupLocalizations", {
+        data: {
+          type: "subscriptionGroupLocalizations",
+          attributes: { locale, name: desiredName },
+          relationships: { subscriptionGroup: { data: { type: "subscriptionGroups", id: groupId } } },
+        },
+      });
+      created++;
+      continue;
+    }
+    if (have.name === desiredName) { unchanged++; continue; }
+    await ascPatch(`/v1/subscriptionGroupLocalizations/${have.id}`, {
       data: {
         type: "subscriptionGroupLocalizations",
-        attributes: { locale, name: payload.name },
-        relationships: { subscriptionGroup: { data: { type: "subscriptionGroups", id: groupId } } },
-      }
+        id: have.id,
+        attributes: { name: desiredName },
+      },
     });
-    ok(`Group localization ${locale}`);
+    updated++;
   }
+  if (created || updated || unchanged) ok(`Group localizations: ${created} created, ${updated} updated, ${unchanged} unchanged`);
 }
 
 // ---------- Subscriptions ----------
 async function ensureSubscription(groupId, productId, refName, period) {
   const existing = await findSubId(groupId, productId);
-  if (existing) { ok(`Sub exists: ${existing}`); return existing; }
+  if (existing) {
+    ok(`Sub exists: ${existing.id}`);
+    // PATCH the reference name (`attributes.name`) if it diverges from the
+    // local desired refName. productId stays stable across renames (Apple
+    // forbids changing it), so the lookup is by productId and the rename
+    // surfaces here as a name mismatch.
+    if (refName && existing.name !== refName) {
+      await ascPatch(`/v1/subscriptions/${existing.id}`, {
+        data: {
+          type: "subscriptions",
+          id: existing.id,
+          attributes: { name: refName },
+        },
+      });
+      ok(`  Renamed sub: "${existing.name}" → "${refName}"`);
+    }
+    return existing.id;
+  }
   const r = await ascPost("/v1/subscriptions", {
     data: {
       type: "subscriptions",
@@ -127,17 +209,34 @@ async function ensureSubscription(groupId, productId, refName, period) {
 }
 
 async function upsertSubLocalizations(subId, locs) {
+  const existing = await listSubLocalizations(subId);
+  let created = 0, updated = 0, unchanged = 0;
   for (const [locale, payload] of Object.entries(locs || {})) {
-    if (await findSubLocId(subId, locale)) continue;
-    await ascPost("/v1/subscriptionLocalizations", {
+    const desiredName = payload.display_name || "";
+    const desiredDesc = payload.description || "";
+    const have = existing.get(locale);
+    if (!have) {
+      await ascPost("/v1/subscriptionLocalizations", {
+        data: {
+          type: "subscriptionLocalizations",
+          attributes: { locale, name: desiredName, description: desiredDesc },
+          relationships: { subscription: { data: { type: "subscriptions", id: subId } } },
+        },
+      });
+      created++;
+      continue;
+    }
+    if (have.name === desiredName && have.description === desiredDesc) { unchanged++; continue; }
+    await ascPatch(`/v1/subscriptionLocalizations/${have.id}`, {
       data: {
         type: "subscriptionLocalizations",
-        attributes: { locale, name: payload.display_name, description: payload.description || "" },
-        relationships: { subscription: { data: { type: "subscriptions", id: subId } } },
-      }
+        id: have.id,
+        attributes: { name: desiredName, description: desiredDesc },
+      },
     });
-    ok(`  Localization ${locale}`);
+    updated++;
   }
+  if (created || updated || unchanged) ok(`  Localizations: ${created} created, ${updated} updated, ${unchanged} unchanged`);
 }
 
 async function setSubAvailability(subId, territories, availableInNewTerritories = true) {
@@ -351,28 +450,188 @@ async function setSubPrices(subId, basePriceUsd, localPrices = {}) {
   return succeeded.length;
 }
 
-async function upsertSubIntroOffer(subId, intro) {
-  // intro = { mode: 'FREE_TRIAL', duration: 'THREE_DAYS', periods: 1 }
-  const existing = await ascGetAll(`/v1/subscriptions/${subId}/introductoryOffers`, { limit: 200 });
-  if (existing.data.length > 0) return false;
-  await ascPost("/v1/subscriptionIntroductoryOffers", {
-    data: {
-      type: "subscriptionIntroductoryOffers",
-      attributes: {
-        offerMode: intro.mode,
-        duration: intro.duration,
-        numberOfPeriods: intro.periods || 1,
-      },
-      relationships: { subscription: { data: { type: "subscriptions", id: subId } } },
+// Sync subscription introductory offers against Apple. Apple stores one record
+// per (sub, territory); there's no batch POST (we verified: the `included` array
+// trick yields 409). So this is per-territory, parallelised + retried like prices.
+//
+// `defaultOffer`  = applied to every territory unless overridden (or null = no default).
+// `overrides[t]`  = per-territory override:
+//                    { mode, duration, periods } → use this tuple for territory t
+//                    null                        → no offer in territory t (delete if exists)
+// `allTerritories` = territories where the sub is available (target set).
+//
+// Diff-and-act:
+//   territory's desired tuple == existing tuple → skip
+//   territory has existing but desired null     → DELETE
+//   territory has existing different tuple      → DELETE + POST (Apple lacks PATCH for mode/duration/periods)
+//   territory has no existing but desired tuple → POST
+// Returns counts {created, deleted, skipped, unchanged}.
+export async function syncSubIntroOffers(subId, defaultOffer, overrides, allTerritories) {
+  // 1) Read what Apple currently has. Include subscriptionPricePoint so the
+  // diff can compare price-point IDs for PAYG/PUF offers — without that, every
+  // re-run would re-DELETE+POST identical paid intros.
+  const existingResp = await ascGetAll(`/v1/subscriptions/${subId}/introductoryOffers`,
+    { include: "territory,subscriptionPricePoint", limit: 200 });
+  const existingByT = new Map(); // iso3 → { id, tuple, endDate, pricePointId }
+  for (const d of existingResp.data || []) {
+    const t = d.relationships?.territory?.data?.id;
+    if (!t) continue;
+    const a = d.attributes || {};
+    const tuple = { mode: a.offerMode, duration: a.duration, periods: a.numberOfPeriods || 1 };
+    const ppId = d.relationships?.subscriptionPricePoint?.data?.id || null;
+    existingByT.set(t, { id: d.id, tuple, endDate: a.endDate || null, pricePointId: ppId });
+  }
+
+  // 2) Build desired tuple per territory.
+  const desiredByT = new Map(); // iso3 → tuple | null
+  for (const t of allTerritories) {
+    if (overrides && t in overrides) {
+      desiredByT.set(t, overrides[t]);
+    } else if (defaultOffer) {
+      desiredByT.set(t, defaultOffer);
+    } else {
+      desiredByT.set(t, null);
     }
-  });
-  return true;
+  }
+
+  // 2b) For every distinct USD intro price across desired PAYG/PUF tuples,
+  // resolve USA's subscriptionPricePoint + its equalizations once — gives us a
+  // territory → price-point-ID map at the same USD amount. Most apps use one
+  // universal intro price, so this collapses to two API calls regardless of
+  // territory count.
+  const desiredPriceUsds = new Set();
+  for (const t of allTerritories) {
+    const want = desiredByT.get(t);
+    if (want && want.mode !== "FREE_TRIAL" && Number.isFinite(want.price_usd) && want.price_usd > 0) {
+      desiredPriceUsds.add(want.price_usd);
+    }
+  }
+  const ppMapByUsd = new Map(); // usd → Map<iso3, pricePointId>
+  for (const usd of desiredPriceUsds) {
+    const usaPP = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
+      { "filter[territory]": "USA", limit: 200 });
+    let usaBest = null, delta = Infinity;
+    for (const pp of usaPP.data) {
+      const cp = parseFloat(pp.attributes?.customerPrice);
+      if (!Number.isFinite(cp)) continue;
+      const d = Math.abs(cp - usd);
+      if (d < delta) { delta = d; usaBest = pp; }
+    }
+    if (!usaBest) throw new Error(`no USA price-point near $${usd} for intro offer`);
+    const eq = await ascGetAll(`/v1/subscriptionPricePoints/${usaBest.id}/equalizations`,
+      { include: "territory", limit: 200 });
+    const tMap = new Map([["USA", usaBest.id]]);
+    for (const e of eq.data) {
+      const t = e.relationships?.territory?.data?.id;
+      if (t) tMap.set(t, e.id);
+    }
+    ppMapByUsd.set(usd, tMap);
+  }
+  const resolvePricePoint = (territory, tuple) => {
+    if (!tuple || tuple.mode === "FREE_TRIAL") return null;
+    if (!Number.isFinite(tuple.price_usd) || tuple.price_usd <= 0) return null;
+    return ppMapByUsd.get(tuple.price_usd)?.get(territory) || null;
+  };
+
+  // 3) Diff into delete + create lists. For PAYG/PUF, equality also requires
+  // the resolved price-point ID to match the existing one.
+  const toDelete = [];
+  const toCreate = [];
+  let unchanged = 0;
+  const tupleEq = (a, b) =>
+    a && b && a.mode === b.mode && a.duration === b.duration && (a.periods || 1) === (b.periods || 1);
+  for (const t of allTerritories) {
+    const want = desiredByT.get(t);
+    const have = existingByT.get(t);
+    if (!want && !have) continue;
+    if (!want && have) { toDelete.push({ id: have.id, territory: t }); continue; }
+    const wantPP = resolvePricePoint(t, want);
+    if (want && !have) { toCreate.push({ territory: t, tuple: want, pricePointId: wantPP }); continue; }
+    const samePP = (want.mode === "FREE_TRIAL") || (wantPP && wantPP === have.pricePointId);
+    if (tupleEq(have.tuple, want) && samePP && !have.endDate) { unchanged++; continue; }
+    toDelete.push({ id: have.id, territory: t });
+    toCreate.push({ territory: t, tuple: want, pricePointId: wantPP });
+  }
+
+  // 4) Execute deletes — bulk endpoint with `subscriptionIntroductoryOffers`
+  // resource type in the linkage body. (Apple's docs use `introductoryOffers`
+  // but the running API rejects that with 409 INVALID_RELATIONSHIP — the
+  // canonical type is the full one.)
+  if (toDelete.length) {
+    if (toDelete.length > 5) {
+      await ascDelete(`/v1/subscriptions/${subId}/relationships/introductoryOffers`, {
+        data: toDelete.map(d => ({ type: "subscriptionIntroductoryOffers", id: d.id })),
+      });
+    } else {
+      await resolveWithRetry(toDelete, 6,
+        async ({ id, territory }) => {
+          await ascDelete(`/v1/subscriptionIntroductoryOffers/${id}`);
+          return territory;
+        },
+        "intro offer deletes",
+        ({ territory }) => territory,
+      );
+    }
+  }
+
+  // 5) Execute creates — one POST per territory, parallel + retry. PAYG/PUF
+  // offers require a `subscriptionPricePoint` relationship (the intro price);
+  // FREE_TRIAL offers don't take one.
+  let created = 0;
+  if (toCreate.length) {
+    const succeeded = await resolveWithRetry(toCreate, 6,
+      async ({ territory, tuple, pricePointId }) => {
+        const relationships = {
+          subscription: { data: { type: "subscriptions", id: subId } },
+          territory:    { data: { type: "territories",   id: territory } },
+        };
+        if (tuple.mode !== "FREE_TRIAL") {
+          if (!pricePointId) {
+            throw new Error(`${tuple.mode} requires price_usd to be set on intro_offer`);
+          }
+          relationships.subscriptionPricePoint = {
+            data: { type: "subscriptionPricePoints", id: pricePointId },
+          };
+        }
+        await ascPost("/v1/subscriptionIntroductoryOffers", {
+          data: {
+            type: "subscriptionIntroductoryOffers",
+            attributes: {
+              offerMode: tuple.mode,
+              duration: tuple.duration,
+              numberOfPeriods: tuple.periods || 1,
+            },
+            relationships,
+          },
+        });
+        return territory;
+      },
+      "intro offer creates",
+      ({ territory }) => territory,
+    );
+    created = succeeded.length;
+  }
+
+  return { created, deleted: toDelete.length, unchanged };
 }
 
 // ---------- IAPs ----------
 async function ensureIap(appId, productId, refName, type) {
   const existing = await findIapId(appId, productId);
-  if (existing) { ok(`IAP exists: ${existing}`); return existing; }
+  if (existing) {
+    ok(`IAP exists: ${existing.id}`);
+    if (refName && existing.name !== refName) {
+      await ascPatch(`/v2/inAppPurchases/${existing.id}`, {
+        data: {
+          type: "inAppPurchases",
+          id: existing.id,
+          attributes: { name: refName },
+        },
+      });
+      ok(`  Renamed IAP: "${existing.name}" → "${refName}"`);
+    }
+    return existing.id;
+  }
   const r = await ascPost("/v2/inAppPurchases", {
     data: {
       type: "inAppPurchases",
@@ -385,17 +644,34 @@ async function ensureIap(appId, productId, refName, type) {
 }
 
 async function upsertIapLocalizations(iapId, locs) {
+  const existing = await listIapLocalizations(iapId);
+  let created = 0, updated = 0, unchanged = 0;
   for (const [locale, payload] of Object.entries(locs || {})) {
-    if (await findIapLocId(iapId, locale)) continue;
-    await ascPost("/v1/inAppPurchaseLocalizations", {
+    const desiredName = payload.display_name || "";
+    const desiredDesc = payload.description || "";
+    const have = existing.get(locale);
+    if (!have) {
+      await ascPost("/v1/inAppPurchaseLocalizations", {
+        data: {
+          type: "inAppPurchaseLocalizations",
+          attributes: { locale, name: desiredName, description: desiredDesc },
+          relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: iapId } } },
+        },
+      });
+      created++;
+      continue;
+    }
+    if (have.name === desiredName && have.description === desiredDesc) { unchanged++; continue; }
+    await ascPatch(`/v1/inAppPurchaseLocalizations/${have.id}`, {
       data: {
         type: "inAppPurchaseLocalizations",
-        attributes: { locale, name: payload.display_name, description: payload.description || "" },
-        relationships: { inAppPurchaseV2: { data: { type: "inAppPurchases", id: iapId } } },
-      }
+        id: have.id,
+        attributes: { name: desiredName, description: desiredDesc },
+      },
     });
-    ok(`  Localization ${locale}`);
+    updated++;
   }
+  if (created || updated || unchanged) ok(`  Localizations: ${created} created, ${updated} updated, ${unchanged} unchanged`);
 }
 
 async function setIapAvailability(iapId, territories, availableInNewTerritories = true) {
@@ -602,7 +878,7 @@ async function main() {
   // 2) Subscription groups + subscriptions
   for (const g of (config.subscription_groups || [])) {
     log(`Group: ${g.reference_name}`);
-    const groupId = await ensureGroup(appId, g.reference_name);
+    const groupId = await ensureGroup(appId, g.reference_name, g.apple_id);
     await upsertGroupLocalizations(groupId, g.localizations);
 
     for (const productId of (g.product_ids || [])) {
@@ -619,12 +895,21 @@ async function main() {
         const posted = await setSubPrices(subId, product.base_price_usd, product.local_prices || {});
         ok(`  Equalize prices: ${posted} territories @ $${product.base_price_usd} USD base`);
       } catch (e) { warn(`  Equalize: ${e.message}`); }
-      if (product.intro_offer) {
-        try {
-          const created = await upsertSubIntroOffer(subId, product.intro_offer);
-          if (created) ok(`  Intro offer: ${product.intro_offer.duration} ${product.intro_offer.mode}`);
-        } catch (e) { warn(`  Intro offer: ${e.message}`); }
-      }
+      // Sync intro offers for every subscription product. pricing.json is the
+      // source of truth — if `intro_offer` is absent, that means "no intro for
+      // this product" and any existing Apple records get wiped. Recommended
+      // workflow is "Pull from ASC" first so the config mirrors Apple before
+      // any push; otherwise a fresh config would wipe offers set up via the
+      // ASC web UI. The live stream prints `N deleted` so it's visible.
+      try {
+        const stats = await syncSubIntroOffers(
+          subId,
+          product.intro_offer || null,
+          product.intro_offer_overrides || {},
+          allTerritories,
+        );
+        ok(`  Intro offers: ${stats.created} created, ${stats.deleted} deleted, ${stats.unchanged} unchanged`);
+      } catch (e) { warn(`  Intro offers: ${e.message}`); }
       const shot = resolveScreenshot(config, productId);
       if (shot) {
         try {
@@ -665,4 +950,8 @@ async function main() {
   log(`Done.`);
 }
 
-main().catch(e => { console.error(`push failed: ${e.message}`); process.exit(1); });
+// Run main only when executed directly, so importing this module (e.g. for
+// `syncSubIntroOffers` in tests/UI) doesn't trigger a real push.
+if (import.meta.url === `file://${process.argv[1]}`) {
+  main().catch(e => { console.error(`push failed: ${e.message}`); process.exit(1); });
+}

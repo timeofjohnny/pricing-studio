@@ -459,6 +459,23 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { presets, default_slug: defaultSlug });
     }
 
+    // --- POST presets/preview: dry-run apply — returns the preset's tiers and
+    // name so the client can stage a draft (populate state.edits) and show diffs
+    // before the user clicks Save. No disk write, no regen.
+    if (req.method === "POST" && url.pathname === "/api/presets/preview") {
+      const { slug } = await readJson(req).catch(() => ({}));
+      if (!isValidSlug(slug)) return sendJson(res, 400, { error: "invalid slug" });
+      let preset;
+      try { preset = JSON.parse(await fs.readFile(presetPath(slug), "utf8")); }
+      catch { return sendJson(res, 404, { error: `preset ${slug} not found` }); }
+      return sendJson(res, 200, {
+        ok: true,
+        slug,
+        name: preset.name || slug,
+        tiers: preset.tiers || {},
+      });
+    }
+
     // --- POST presets/apply: replace active app's tiers from a preset ---
     if (req.method === "POST" && url.pathname === "/api/presets/apply") {
       const { slug } = await readJson(req).catch(() => ({}));
@@ -760,6 +777,14 @@ const server = http.createServer(async (req, res) => {
       if (typeof payload.app_id === "string") current.app_id = payload.app_id;
       if (typeof payload.bundle_id === "string" && /^[a-zA-Z0-9._-]+$/.test(payload.bundle_id)) {
         current.bundle_id = payload.bundle_id;
+      }
+      // Tag `_index_strategy` (which preset is now active) — sent by the client
+      // when a preset preview is being committed via save.
+      if (payload._index_strategy && typeof payload._index_strategy.source === "string") {
+        current._index_strategy = {
+          source: payload._index_strategy.source,
+          applied_at: payload._index_strategy.applied_at || new Date().toISOString().slice(0, 10),
+        };
       }
 
       await snapshotHistory();
