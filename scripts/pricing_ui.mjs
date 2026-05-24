@@ -1110,17 +1110,52 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, diff, doc: finalDoc });
     }
 
+    if (req.method === "POST" && url.pathname === "/api/push/plan") {
+      // Dry-run: spawn push_asc.mjs --plan-only, capture stdout JSON, return it.
+      // No writes happen on Apple side.
+      let stdout = "", stderr = "";
+      const child = spawn(process.execPath, [PUSH, "--plan-only"], { cwd: ROOT, env: process.env });
+      child.stdout.on("data", d => { stdout += d.toString("utf8"); });
+      child.stderr.on("data", d => { stderr += d.toString("utf8"); });
+      child.on("close", (code) => {
+        if (code !== 0) return sendJson(res, 500, { ok: false, error: `plan exited ${code}`, stderr });
+        try {
+          const parsed = JSON.parse(stdout.trim().split("\n").pop() || "{}");
+          return sendJson(res, 200, { ok: true, ...parsed });
+        } catch (e) {
+          return sendJson(res, 500, { ok: false, error: `plan output not JSON: ${e.message}`, stdout: stdout.slice(-500), stderr });
+        }
+      });
+      child.on("error", (e) => sendJson(res, 500, { ok: false, error: e.message }));
+      return;
+    }
+
     if (req.method === "POST" && url.pathname === "/api/push") {
       // Stream push_asc.mjs output to the client live (chunked text/plain) so the
       // log panel fills as territories are processed instead of staying empty for
       // 30-60s. The exit code is written on the final line as `__EXIT__:N` which
       // the client parses out before display.
+      //
+      // Optional JSON body: { skip: ["pricing", "promo-offers", ...] } — categories
+      // to exclude. We forward as PUSH_SKIP env var so push_asc.mjs can act on it.
+      let skipCats = [];
+      try {
+        const raw = await new Promise(r => {
+          let buf = ""; req.on("data", c => buf += c); req.on("end", () => r(buf));
+        });
+        if (raw.trim()) {
+          const body = JSON.parse(raw);
+          if (Array.isArray(body.skip)) skipCats = body.skip.filter(s => typeof s === "string");
+        }
+      } catch { /* no body or invalid — proceed without skipping */ }
       res.writeHead(200, {
         "Content-Type": "text/plain; charset=utf-8",
         "Cache-Control": "no-store",
         "X-Accel-Buffering": "no",
       });
-      const child = spawn(process.execPath, [PUSH], { cwd: ROOT, env: process.env });
+      const env = { ...process.env };
+      if (skipCats.length) env.PUSH_SKIP = skipCats.join(",");
+      const child = spawn(process.execPath, [PUSH], { cwd: ROOT, env });
       const writeChunk = (d) => res.write(stripAnsi(d.toString("utf8")));
       child.stdout.on("data", writeChunk);
       child.stderr.on("data", writeChunk);

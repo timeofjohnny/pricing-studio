@@ -161,6 +161,16 @@ function fmtLocal(amount, currency) {
 }
 
 function productSlug(pid) {
+  // Mirror pricing_ui.html: virtual promo product "<parent>#<code>" becomes
+  // "<parent_slug>#<code>" so it gets its own column key in the rebuilt grid.
+  const hash = pid.indexOf("#");
+  if (hash >= 0) {
+    const parent = pid.slice(0, hash);
+    const code = pid.slice(hash + 1);
+    const dot = parent.lastIndexOf(".");
+    const parentSlug = dot >= 0 ? parent.slice(dot + 1) : parent;
+    return `${parentSlug}#${code}`;
+  }
   const i = pid.lastIndexOf(".");
   return i >= 0 ? pid.slice(i + 1) : pid;
 }
@@ -203,10 +213,26 @@ export async function regen({ pricingPath } = {}) {
   const products = doc.products || [];
   const baseByKey = {};
   const localPricesByKey = {}; // slug → { iso3: { amount, currency } }
+  // Index promo offers as virtual products so they get pricing columns and
+  // their local_prices get recomputed from base × coef × fx + tier snap —
+  // same path regular products use. Otherwise push_asc.mjs would see empty
+  // promo.local_prices and fall back to Apple's auto-equalize (which ignores
+  // our coefficients and produces different prices than the UI shows).
+  // Key format: "<parent_slug>#<offer_code>" (must match pricing_ui.html).
+  const promoKeyToOffer = new Map(); // virtual key → { parentPid, offerCode, offerObj }
   for (const p of products) {
     const k = productSlug(p.product_id);
     baseByKey[k] = p.base_price_usd;
     localPricesByKey[k] = p.local_prices || {};
+    if (Array.isArray(p.promotional_offers)) {
+      for (const o of p.promotional_offers) {
+        if (!o?.offer_code) continue;
+        const vKey = `${k}#${o.offer_code}`;
+        baseByKey[vKey] = Number(o.base_price_usd) || 0;
+        localPricesByKey[vKey] = o.local_prices || {};
+        promoKeyToOffer.set(vKey, { parentPid: p.product_id, offerCode: o.offer_code, offerObj: o });
+      }
+    }
   }
 
   // Walk current pricing rows, regenerate per-country.
@@ -335,6 +361,15 @@ export async function regen({ pricingPath } = {}) {
   for (const p of products) {
     const k = productSlug(p.product_id);
     p.local_prices = computedLocalPrices[k] || {};
+    // Mirror promo offers too — same as regular products, so push sends the
+    // exact prices the UI computed (not Apple's auto-equalize approximation).
+    if (Array.isArray(p.promotional_offers)) {
+      for (const o of p.promotional_offers) {
+        if (!o?.offer_code) continue;
+        const vKey = `${k}#${o.offer_code}`;
+        if (computedLocalPrices[vKey]) o.local_prices = computedLocalPrices[vKey];
+      }
+    }
   }
   doc._last_regenerated = new Date().toISOString().slice(0, 10);
   doc._sources = [

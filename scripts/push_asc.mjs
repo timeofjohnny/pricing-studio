@@ -331,24 +331,39 @@ async function resolveWithRetry(items, workerCount, fn, label, getTag) {
 // is the expensive step, so we resolve overrides ONLY for territories whose target
 // differs from what Apple currently has. For an idempotent re-run this is zero.
 async function setSubPrices(subId, basePriceUsd, localPrices = {}) {
-  // 1) USA base price-point.
-  const usaPP = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
-    { "filter[territory]": "USA", limit: 200 });
-  let usaBase = null, bestDelta = Infinity;
-  for (const pp of usaPP.data) {
-    const cp = parseFloat(pp.attributes?.customerPrice);
-    if (!Number.isFinite(cp)) continue;
-    const d = Math.abs(cp - basePriceUsd);
-    if (d < bestDelta) { bestDelta = d; usaBase = pp; }
-  }
-  if (!usaBase) throw new Error(`no USA price point near $${basePriceUsd}`);
+  // Equalize map (USA pricePoint → per-territory default IDs) is only needed
+  // as a FALLBACK for territories that have no entry in `localPrices`. When
+  // regen_pricing.mjs has filled local_prices for every Apple territory
+  // (the normal case), the fallback is never used and we can skip the two
+  // USA pricePoint / equalizations GETs entirely.
+  const localCount = Object.keys(localPrices || {}).filter(t => {
+    const v = localPrices[t];
+    return v && Number.isFinite(v.amount) && v.amount > 0;
+  }).length;
+  // Apple's catalog is currently 175 territories; treat anything ≥ 170 as full
+  // coverage to allow for occasional ASC churn.
+  const fullCoverage = localCount >= 170;
 
-  // 2) Equalization map — Apple's default per-territory mapping from this USA base.
-  const eq = await ascGetAll(`/v1/subscriptionPricePoints/${usaBase.id}/equalizations`, { limit: 200 });
-  const defaultByTerritory = new Map();
-  for (const e of eq.data) {
-    const t = e.relationships?.territory?.data?.id;
-    if (t) defaultByTerritory.set(t, e.id);
+  let defaultByTerritory = new Map();
+  if (!fullCoverage) {
+    // 1) USA base price-point.
+    const usaPP = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
+      { "filter[territory]": "USA", limit: 200 });
+    let usaBase = null, bestDelta = Infinity;
+    for (const pp of usaPP.data) {
+      const cp = parseFloat(pp.attributes?.customerPrice);
+      if (!Number.isFinite(cp)) continue;
+      const d = Math.abs(cp - basePriceUsd);
+      if (d < bestDelta) { bestDelta = d; usaBase = pp; }
+    }
+    if (!usaBase) throw new Error(`no USA price point near $${basePriceUsd}`);
+
+    // 2) Equalization map — Apple's default per-territory mapping from this USA base.
+    const eq = await ascGetAll(`/v1/subscriptionPricePoints/${usaBase.id}/equalizations`, { limit: 200 });
+    for (const e of eq.data) {
+      const t = e.relationships?.territory?.data?.id;
+      if (t) defaultByTerritory.set(t, e.id);
+    }
   }
 
   // 3) Read current state.
@@ -613,6 +628,222 @@ export async function syncSubIntroOffers(subId, defaultOffer, overrides, allTerr
   }
 
   return { created, deleted: toDelete.length, unchanged };
+}
+ка
+// Sync promotional offers for a single subscription. Unlike intro offers,
+// promo offers are keyed by `offerCode` (immutable, part of Apple ID) and a
+// single offer can apply to many territories at once (compound POST).
+//
+// Apple rejects PATCH of attributes (name/duration/mode/numberOfPeriods/
+// offerCode) with 409, so any change to those triggers a DELETE+CREATE pair —
+// price changes alone use PATCH with replacement `prices` relationship.
+//
+// `desiredOffers` shape (from pricing.json under product.promotional_offers):
+//   [{ offer_code, name, offer_mode, duration, number_of_periods,
+//      base_price_usd, local_prices: { ISO3: amount } }, ...]
+//
+// Skip-mode contract: if caller passes `undefined`/`null`, this function
+// returns immediately — promo offers are NOT touched on Apple side.  Pass an
+// empty array `[]` to explicitly wipe all promo offers.
+//
+// Returns counts { created, deleted, repriced, recreated, unchanged }.
+export async function syncSubPromotionalOffers(subId, desiredOffers) {
+  if (desiredOffers == null) return { skipped: true };
+
+  // 1) Read what Apple has today.
+  const existingResp = await ascGetAll(`/v1/subscriptions/${subId}/promotionalOffers`,
+    { limit: 200 });
+  const existingByCode = new Map();
+  for (const d of existingResp.data || []) {
+    const a = d.attributes || {};
+    if (!a.offerCode) continue;
+    existingByCode.set(a.offerCode, {
+      id: d.id,
+      name: a.name || "",
+      duration: a.duration,
+      numberOfPeriods: a.numberOfPeriods || 1,
+      offerMode: a.offerMode,
+    });
+  }
+  const desiredByCode = new Map();
+  for (const o of desiredOffers) {
+    if (!o.offer_code) continue;
+    desiredByCode.set(o.offer_code, o);
+  }
+
+  // 2) Resolve per-territory price-points.
+  //   - If `local_prices` is present and non-empty: per-territory lookup by
+  //     local currency amount (mirrors regular setSubPrices' override logic).
+  //   - If `local_prices` is empty/absent but `base_price_usd > 0`: fall back
+  //     to USA price-point + auto-equalize across all 175 territories. This
+  //     mirrors the "no overrides" path in setSubPrices and lets the user
+  //     create a promo offer that's just "$X USD everywhere".
+  const buildPricesIncluded = async (offer) => {
+    const localEntries = Object.entries(offer.local_prices || {})
+      .map(([t, v]) => {
+        const amt = (typeof v === "number") ? v : v?.amount;
+        return Number.isFinite(amt) && amt > 0 ? [t, amt] : null;
+      })
+      .filter(Boolean);
+
+    let resolved = [];
+    if (localEntries.length) {
+      resolved = await resolveWithRetry(localEntries, 6,
+        async ([terr, amount]) => {
+          const pps = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
+            { "filter[territory]": terr, limit: 200 });
+          let best = null, delta = Infinity;
+          for (const pp of pps.data) {
+            const cp = parseFloat(pp.attributes?.customerPrice);
+            if (!Number.isFinite(cp)) continue;
+            const d = Math.abs(cp - amount);
+            if (d < delta) { delta = d; best = pp; }
+          }
+          if (!best) return null;
+          return { territory: terr, pricePointId: best.id };
+        },
+        `promo offer "${offer.offer_code}" price points`,
+        ([terr]) => terr,
+      );
+    } else if (Number.isFinite(offer.base_price_usd) && offer.base_price_usd > 0) {
+      // Auto-equalize fallback. Pick USA pricePoint closest to base_price_usd,
+      // then read its equalization map — gives us iso3 → priceID for every
+      // supported territory in two API calls.
+      const usaPP = await ascGetAll(`/v1/subscriptions/${subId}/pricePoints`,
+        { "filter[territory]": "USA", limit: 200 });
+      let usaBest = null, delta = Infinity;
+      for (const pp of usaPP.data) {
+        const cp = parseFloat(pp.attributes?.customerPrice);
+        if (!Number.isFinite(cp)) continue;
+        const d = Math.abs(cp - offer.base_price_usd);
+        if (d < delta) { delta = d; usaBest = pp; }
+      }
+      if (usaBest) {
+        const eq = await ascGetAll(`/v1/subscriptionPricePoints/${usaBest.id}/equalizations`,
+          { include: "territory", limit: 200 });
+        resolved.push({ territory: "USA", pricePointId: usaBest.id });
+        for (const e of eq.data) {
+          const t = e.relationships?.territory?.data?.id;
+          if (t) resolved.push({ territory: t, pricePointId: e.id });
+        }
+      }
+    }
+
+    const included = [];
+    const refs = [];
+    let i = 0;
+    for (const r of resolved) {
+      if (!r) continue;
+      const localId = "$" + "{p" + (i++) + "}";
+      refs.push({ type: "subscriptionPromotionalOfferPrices", id: localId });
+      included.push({
+        type: "subscriptionPromotionalOfferPrices",
+        id: localId,
+        relationships: {
+          subscriptionPricePoint: { data: { type: "subscriptionPricePoints", id: r.pricePointId } },
+          territory: { data: { type: "territories", id: r.territory } },
+        },
+      });
+    }
+    return { included, refs };
+  };
+
+  // 3) Diff into ops lists.
+  // Apple permanently reserves offerCode + name after DELETE (you cannot
+  // re-create an offer with the same code/name later — they stay "taken" even
+  // after the offer disappears from the list). So we never auto-recreate on
+  // immutable changes: instead, throw a helpful error and let the user either
+  // (a) revert the immutable change, or (b) rename to a new offerCode (which
+  // creates a new offer; the old one stays until explicitly deleted).
+  const toDelete = [];        // offers in Apple but not in desired
+  const toCreate = [];        // brand new offers
+  const toReplacePrices = []; // offers with same immutable attrs, only prices changed
+  const immutableConflicts = []; // offers where the user changed name/mode/duration/periods
+  let unchanged = 0;
+
+  for (const [code, want] of desiredByCode) {
+    const have = existingByCode.get(code);
+    if (!have) { toCreate.push(want); continue; }
+    const wantName = want.name || code;
+    const wantPeriods = want.number_of_periods || 1;
+    const reasons = [];
+    if (have.name !== wantName) reasons.push(`name "${have.name}" → "${wantName}"`);
+    if (have.offerMode !== want.offer_mode) reasons.push(`mode ${have.offerMode} → ${want.offer_mode}`);
+    if (have.duration !== want.duration) reasons.push(`duration ${have.duration} → ${want.duration}`);
+    if (have.numberOfPeriods !== wantPeriods) reasons.push(`periods ${have.numberOfPeriods} → ${wantPeriods}`);
+    if (reasons.length) { immutableConflicts.push({ code, reasons }); continue; }
+    const hasLocal = want.local_prices && Object.keys(want.local_prices).length;
+    const hasBaseFallback = Number.isFinite(want.base_price_usd) && want.base_price_usd > 0;
+    if (hasLocal || hasBaseFallback) {
+      toReplacePrices.push({ id: have.id, want });
+    } else {
+      unchanged++;
+    }
+  }
+  for (const [code, have] of existingByCode) {
+    if (!desiredByCode.has(code)) toDelete.push({ id: have.id, code });
+  }
+
+  if (immutableConflicts.length) {
+    const detail = immutableConflicts.map(c => `${c.code} (${c.reasons.join(", ")})`).join("; ");
+    throw new Error(
+      `${immutableConflicts.length} promo offer(s) need immutable attrs changed: ${detail}. ` +
+      `Apple permanently reserves offerCode/name after DELETE, so these cannot be recreated with the same code. ` +
+      `To change name/mode/duration/periods, give the offer a NEW offer_code (the old one will be deleted on push if absent locally).`
+    );
+  }
+
+  // 4) Execute deletes (no recreate concerns now).
+  for (const { id, code } of toDelete) {
+    await ascDelete(`/v1/subscriptionPromotionalOffers/${id}`);
+    log(`    Deleted promo offer: ${code}`);
+  }
+
+  // 5) Compound POST for creates.
+  let created = 0;
+  for (const want of toCreate) {
+    const { included, refs } = await buildPricesIncluded(want);
+    if (!refs.length) {
+      warn(`    Promo offer "${want.offer_code}" has no resolvable prices — skipping`);
+      continue;
+    }
+    await ascPost("/v1/subscriptionPromotionalOffers", {
+      data: {
+        type: "subscriptionPromotionalOffers",
+        attributes: {
+          name: want.name || want.offer_code,
+          offerCode: want.offer_code,
+          duration: want.duration,
+          numberOfPeriods: want.number_of_periods || 1,
+          offerMode: want.offer_mode,
+        },
+        relationships: {
+          subscription: { data: { type: "subscriptions", id: subId } },
+          prices: { data: refs },
+        },
+      },
+      included,
+    });
+    created++;
+  }
+
+  // 6) PATCH prices for unchanged-immutable matches.
+  let repriced = 0;
+  for (const { id, want } of toReplacePrices) {
+    const { included, refs } = await buildPricesIncluded(want);
+    if (!refs.length) continue;
+    await ascPatch(`/v1/subscriptionPromotionalOffers/${id}`, {
+      data: {
+        type: "subscriptionPromotionalOffers",
+        id,
+        relationships: { prices: { data: refs } },
+      },
+      included,
+    });
+    repriced++;
+  }
+
+  return { created, deleted: toDelete.length, repriced, unchanged };
 }
 
 // ---------- IAPs ----------
@@ -887,7 +1118,7 @@ async function main() {
   log(`Apple territories: ${allTerritories.length}`);
 
   // 1) Privacy URL
-  if (config.app_info?.privacy_policy_url) {
+  if (config.app_info?.privacy_policy_url && !shouldSkip("privacy")) {
     log(`App-level Privacy URL → ${config.app_info.privacy_policy_url}`);
     await setAppInfoPrivacyUrl(appId, config.app_info.locale || "en-US", config.app_info.privacy_policy_url);
     ok(`Privacy URL set`);
@@ -897,44 +1128,64 @@ async function main() {
   for (const g of (config.subscription_groups || [])) {
     log(`Group: ${g.reference_name}`);
     const groupId = await ensureGroup(appId, g.reference_name, g.apple_id);
-    await upsertGroupLocalizations(groupId, g.localizations);
+    if (!shouldSkip("group-localizations")) await upsertGroupLocalizations(groupId, g.localizations);
 
     for (const productId of (g.product_ids || [])) {
       const product = (config.products || []).find(p => p.product_id === productId);
       if (!product) { warn(`product ${productId} not in products[] — skipping`); continue; }
       log(`  Subscription: ${productId}`);
       const subId = await ensureSubscription(groupId, productId, product.reference_name, product.subscription_period);
-      await upsertSubLocalizations(subId, product.localizations);
-      try {
-        const changed = await setSubAvailability(subId, allTerritories);
-        ok(`  Availability: ${changed ? "set all territories" : "already at all territories"}`);
-      } catch (e) { warn(`  Availability: ${e.message}`); }
-      try {
-        const posted = await setSubPrices(subId, product.base_price_usd, product.local_prices || {});
-        ok(`  Equalize prices: ${posted} territories @ $${product.base_price_usd} USD base`);
-      } catch (e) { warn(`  Equalize: ${e.message}`); }
+      if (!shouldSkip("sub-localizations")) await upsertSubLocalizations(subId, product.localizations);
+      if (!shouldSkip("availability")) {
+        try {
+          const changed = await setSubAvailability(subId, allTerritories);
+          ok(`  Availability: ${changed ? "set all territories" : "already at all territories"}`);
+        } catch (e) { warn(`  Availability: ${e.message}`); }
+      }
+      if (!shouldSkip("pricing")) {
+        try {
+          const posted = await setSubPrices(subId, product.base_price_usd, product.local_prices || {});
+          const total = Object.keys(product.local_prices || {}).length || 175;
+          ok(`  Country prices: ${posted} of ${total} updated, ${total - posted} already current @ $${product.base_price_usd} USD base`);
+        } catch (e) { warn(`  Country prices: ${e.message}`); }
+      }
       // Sync intro offers for every subscription product. pricing.json is the
       // source of truth — if `intro_offer` is absent, that means "no intro for
       // this product" and any existing Apple records get wiped. Recommended
       // workflow is "Pull from ASC" first so the config mirrors Apple before
       // any push; otherwise a fresh config would wipe offers set up via the
       // ASC web UI. The live stream prints `N deleted` so it's visible.
-      try {
-        const stats = await syncSubIntroOffers(
-          subId,
-          product.intro_offer || null,
-          product.intro_offer_overrides || {},
-          allTerritories,
-        );
-        ok(`  Intro offers: ${stats.created} created, ${stats.deleted} deleted, ${stats.unchanged} unchanged`);
-      } catch (e) { warn(`  Intro offers: ${e.message}`); }
-      const shot = resolveScreenshot(config, productId);
-      if (shot) {
+      if (!shouldSkip("intro-offers")) {
         try {
-          await fs.access(shot);
-          const r = await uploadReviewScreenshotForSub(subId, shot);
-          ok(`  Review screenshot ${r.action} (${path.basename(shot)})`);
-        } catch (e) { warn(`  Review screenshot skipped: ${e.message}`); }
+          const stats = await syncSubIntroOffers(
+            subId,
+            product.intro_offer || null,
+            product.intro_offer_overrides || {},
+            allTerritories,
+          );
+          ok(`  Intro offers: ${stats.created} created, ${stats.deleted} deleted, ${stats.unchanged} unchanged`);
+        } catch (e) { warn(`  Intro offers: ${e.message}`); }
+      }
+      // Promo offers. Skip-mode: absent `promotional_offers` key = "don't
+      // touch Apple side". Explicit empty array = "wipe all". This mirrors
+      // review-screenshot semantics (asymmetry safe by default).
+      if (product.promotional_offers !== undefined && !shouldSkip("promo-offers")) {
+        try {
+          const stats = await syncSubPromotionalOffers(subId, product.promotional_offers);
+          if (!stats.skipped) {
+            ok(`  Promo offers: ${stats.created} created, ${stats.repriced} repriced, ${stats.deleted} deleted, ${stats.unchanged} unchanged`);
+          }
+        } catch (e) { warn(`  Promo offers: ${e.message}`); }
+      }
+      if (!shouldSkip("screenshots")) {
+        const shot = resolveScreenshot(config, productId);
+        if (shot) {
+          try {
+            await fs.access(shot);
+            const r = await uploadReviewScreenshotForSub(subId, shot);
+            ok(`  Review screenshot ${r.action} (${path.basename(shot)})`);
+          } catch (e) { warn(`  Review screenshot skipped: ${e.message}`); }
+        }
       }
     }
   }
@@ -945,31 +1196,192 @@ async function main() {
   for (const product of nonSub) {
     log(`IAP: ${product.product_id} (${product.type})`);
     const iapId = await ensureIap(appId, product.product_id, product.reference_name, product.type);
-    await upsertIapLocalizations(iapId, product.localizations);
-    try {
-      const changed = await setIapAvailability(iapId, allTerritories);
-      ok(`Availability: ${changed ? "set all territories" : "already at all territories"}`);
-    } catch (e) { warn(`Availability: ${e.message}`); }
-    try {
-      const n = await setIapPriceSchedule(iapId, product.base_price_usd, product.local_prices || {});
-      ok(`Price schedule @ $${product.base_price_usd} USD (${n} manual prices)`);
-    }
-    catch (e) { warn(`Price schedule: ${e.message}`); }
-    const shot = resolveScreenshot(config, product.product_id);
-    if (shot) {
+    if (!shouldSkip("iap-localizations")) await upsertIapLocalizations(iapId, product.localizations);
+    if (!shouldSkip("availability")) {
       try {
-        await fs.access(shot);
-        const r = await uploadReviewScreenshotForIap(iapId, shot);
-        ok(`Review screenshot ${r.action} (${path.basename(shot)})`);
-      } catch (e) { warn(`Review screenshot skipped: ${e.message}`); }
+        const changed = await setIapAvailability(iapId, allTerritories);
+        ok(`Availability: ${changed ? "set all territories" : "already at all territories"}`);
+      } catch (e) { warn(`Availability: ${e.message}`); }
+    }
+    if (!shouldSkip("pricing")) {
+      try {
+        const n = await setIapPriceSchedule(iapId, product.base_price_usd, product.local_prices || {});
+        const total = Object.keys(product.local_prices || {}).length + 1; // +1 for USA base
+        if (n === 0) {
+          ok(`Price schedule: already current ($${product.base_price_usd} USD base, ${total} prices)`);
+        } else {
+          ok(`Price schedule updated: ${n} prices written @ $${product.base_price_usd} USD base`);
+        }
+      } catch (e) { warn(`Price schedule: ${e.message}`); }
+    }
+    if (!shouldSkip("screenshots")) {
+      const shot = resolveScreenshot(config, product.product_id);
+      if (shot) {
+        try {
+          await fs.access(shot);
+          const r = await uploadReviewScreenshotForIap(iapId, shot);
+          ok(`Review screenshot ${r.action} (${path.basename(shot)})`);
+        } catch (e) { warn(`Review screenshot skipped: ${e.message}`); }
+      }
     }
   }
 
   log(`Done.`);
 }
 
+// Build a structured dry-run plan: read current state from Apple + the local
+// config, compute diffs per category, return JSON. No writes. Categories are
+// the granularity of the push-skip UI control:
+//   privacy, product-create, group-localizations, sub-localizations,
+//   iap-localizations, availability, pricing, intro-offers, promo-offers,
+//   screenshots
+//
+// For each category the entry has { ops: [{ kind, target, detail }, ...] }
+// where kind ∈ { create, update, delete, skip } and target is a short label.
+// The UI groups by category, shows total counts, and uses individual op
+// details for "Delete promo offer X" type rows that need explicit opt-in.
+export async function buildPushPlan(configPath) {
+  const config = JSON.parse(await fs.readFile(configPath, "utf8"));
+  const appId = config.app_id;
+  if (!appId) throw new Error(`no app_id in ${configPath}`);
+
+  const plan = {
+    privacy: { ops: [] },
+    "product-create": { ops: [] },
+    "group-localizations": { ops: [] },
+    "sub-localizations": { ops: [] },
+    "iap-localizations": { ops: [] },
+    availability: { ops: [] },
+    pricing: { ops: [] },
+    "intro-offers": { ops: [] },
+    "promo-offers": { ops: [] },
+    screenshots: { ops: [] },
+  };
+
+  // Privacy URL.
+  if (config.app_info?.privacy_policy_url) {
+    plan.privacy.ops.push({ kind: "update", target: "app-level Privacy URL", detail: config.app_info.privacy_policy_url });
+  }
+
+  // Groups / subscriptions / IAPs — we only describe at a coarse level here.
+  for (const g of (config.subscription_groups || [])) {
+    plan["product-create"].ops.push({ kind: "ensure", target: `group "${g.reference_name}"`, detail: "ensured + rename if needed" });
+    if (g.localizations && Object.keys(g.localizations).length) {
+      plan["group-localizations"].ops.push({ kind: "update", target: g.reference_name, detail: `${Object.keys(g.localizations).length} locale(s)` });
+    }
+    for (const productId of (g.product_ids || [])) {
+      const product = (config.products || []).find(p => p.product_id === productId);
+      if (!product) continue;
+      plan["product-create"].ops.push({ kind: "ensure", target: `sub "${productId}"`, detail: product.subscription_period });
+      const locCount = Object.keys(product.localizations || {}).length;
+      if (locCount) plan["sub-localizations"].ops.push({ kind: "update", target: productId, detail: `${locCount} locale(s)` });
+      plan.availability.ops.push({ kind: "update", target: productId, detail: "all territories" });
+      const lpCount = Object.keys(product.local_prices || {}).length;
+      plan.pricing.ops.push({ kind: "update", target: productId, detail: `$${product.base_price_usd} USD base, ${lpCount} country overrides` });
+      if (product.intro_offer) {
+        const ov = Object.keys(product.intro_offer_overrides || {}).length;
+        plan["intro-offers"].ops.push({ kind: "update", target: productId, detail: `${product.intro_offer.mode}/${product.intro_offer.duration} +${ov} overrides` });
+      } else if (product.intro_offer_overrides) {
+        plan["intro-offers"].ops.push({ kind: "update", target: productId, detail: `${Object.keys(product.intro_offer_overrides).length} overrides only` });
+      }
+      // Promo offers — always read from Apple so the user sees stale entries
+      // even when the local config has no `promotional_offers` key (which means
+      // push would skip the category entirely). Three flavors:
+      //   key present, has entries → real diff (create/update/delete/error)
+      //   key present, empty []    → wipe all (delete every existing)
+      //   key absent (undefined)   → skip — surface existing as informational "skip" ops
+      try {
+        // findSubId needs the *group* id, not the app id. Locate it via the
+        // local config's apple_id (set by pull) or by reference name lookup.
+        let groupForLookup = g.apple_id || null;
+        if (!groupForLookup) {
+          const gid = await findGroupId(appId, g.reference_name);
+          groupForLookup = gid?.id || null;
+        }
+        const subForLookup = groupForLookup ? await findSubId(groupForLookup, productId) : null;
+        if (subForLookup?.id) {
+          const existingResp = await ascGetAll(`/v1/subscriptions/${subForLookup.id}/promotionalOffers`, { limit: 200 });
+          const existingByCode = new Map();
+          for (const d of existingResp.data || []) {
+            if (d.attributes?.offerCode) existingByCode.set(d.attributes.offerCode, d);
+          }
+          const skipMode = product.promotional_offers === undefined;
+          const desiredByCode = new Map((product.promotional_offers || []).map(o => [o.offer_code, o]));
+          for (const [code, want] of desiredByCode) {
+            const have = existingByCode.get(code);
+            if (!have) {
+              plan["promo-offers"].ops.push({ kind: "create", target: `${productId} / ${code}`, detail: `${want.offer_mode} ${want.duration} × ${want.number_of_periods || 1}` });
+            } else {
+              const a = have.attributes || {};
+              const immutableMismatch =
+                a.name !== (want.name || code) ||
+                a.duration !== want.duration ||
+                (a.numberOfPeriods || 1) !== (want.number_of_periods || 1) ||
+                a.offerMode !== want.offer_mode;
+              if (immutableMismatch) {
+                plan["promo-offers"].ops.push({ kind: "error", target: `${productId} / ${code}`, detail: "immutable attrs changed — Apple reserves offerCode/name after delete; rename to a new offer_code" });
+              } else {
+                plan["promo-offers"].ops.push({ kind: "update", target: `${productId} / ${code}`, detail: "replace prices" });
+              }
+            }
+          }
+          for (const [code, have] of existingByCode) {
+            if (desiredByCode.has(code)) continue;
+            if (skipMode) {
+              // Key absent locally → push WON'T touch this offer. Show as info
+              // so the user can decide to pull-first or add it to the config.
+              plan["promo-offers"].ops.push({ kind: "skip", target: `${productId} / ${code}`, detail: `exists only on Apple (pull to import, or add locally to manage)` });
+            } else {
+              plan["promo-offers"].ops.push({ kind: "delete", target: `${productId} / ${code}`, detail: `${have.attributes?.offerMode || ""} (currently in Apple)` });
+            }
+          }
+        }
+      } catch (e) { /* fall through; no per-offer detail */ }
+      if (resolveScreenshot(config, productId)) {
+        plan.screenshots.ops.push({ kind: "update", target: productId, detail: "local file → Apple (diff by checksum)" });
+      }
+    }
+  }
+  // Non-sub IAPs.
+  const groupedPids = new Set((config.subscription_groups || []).flatMap(g => g.product_ids || []));
+  const nonSub = (config.products || []).filter(p => p.type !== "subscription" && !groupedPids.has(p.product_id));
+  for (const product of nonSub) {
+    plan["product-create"].ops.push({ kind: "ensure", target: `iap "${product.product_id}"`, detail: product.type });
+    const locCount = Object.keys(product.localizations || {}).length;
+    if (locCount) plan["iap-localizations"].ops.push({ kind: "update", target: product.product_id, detail: `${locCount} locale(s)` });
+    plan.availability.ops.push({ kind: "update", target: product.product_id, detail: "all territories" });
+    plan.pricing.ops.push({ kind: "update", target: product.product_id, detail: `$${product.base_price_usd} USD base` });
+    if (resolveScreenshot(config, product.product_id)) {
+      plan.screenshots.ops.push({ kind: "update", target: product.product_id, detail: "local file → Apple (diff by checksum)" });
+    }
+  }
+  return plan;
+}
+
+// Categories the user can skip via PUSH_SKIP env (comma-separated).
+const SKIP_SET = new Set((process.env.PUSH_SKIP || "").split(",").map(s => s.trim()).filter(Boolean));
+function shouldSkip(cat) {
+  if (!SKIP_SET.size) return false;
+  if (SKIP_SET.has(cat)) { warn(`  SKIP ${cat} (excluded by PUSH_SKIP)`); return true; }
+  return false;
+}
+// Export so the server can wire it without re-parsing argv.
+export { SKIP_SET, shouldSkip };
+
 // Run main only when executed directly, so importing this module (e.g. for
 // `syncSubIntroOffers` in tests/UI) doesn't trigger a real push.
 if (import.meta.url === `file://${process.argv[1]}`) {
-  main().catch(e => { console.error(`push failed: ${e.message}`); process.exit(1); });
+  // --plan-only: emit JSON plan to stdout, no writes.
+  const planOnly = process.argv.includes("--plan-only");
+  if (planOnly) {
+    (async () => {
+      const bundle = await resolveActiveBundle();
+      const configPath = path.join(ROOT, "apps", bundle, "pricing.json");
+      const plan = await buildPushPlan(configPath);
+      // Print JSON last so any console.warn surface in stderr does not corrupt output.
+      process.stdout.write(JSON.stringify({ plan, bundle }) + "\n");
+    })().catch(e => { console.error(`plan failed: ${e.message}`); process.exit(1); });
+  } else {
+    main().catch(e => { console.error(`push failed: ${e.message}`); process.exit(1); });
+  }
 }

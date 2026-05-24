@@ -75,9 +75,11 @@ export async function pullFromAsc(appId) {
   // Per-product per-country prices. Parallel.
   const pricesByProduct = new Map();
   const introBySubId = new Map();
+  const promosBySubId = new Map();
   await Promise.all([
     ...subs.map(s => pullSubPrices(s, pricesByProduct)),
     ...subs.map(s => pullSubIntroOffer(s, introBySubId)),
+    ...subs.map(s => pullSubPromotionalOffers(s, promosBySubId)),
     ...iaps.map(it => pullIapPrices(it, pricesByProduct)),
   ]);
 
@@ -101,6 +103,7 @@ export async function pullFromAsc(appId) {
     const days = PERIOD_DAYS[s.subscription_period] || null;
     const intro = introBySubId.get(s.id);
     const hasOverrides = intro?.overrides && Object.keys(intro.overrides).length > 0;
+    const promos = promosBySubId.get(s.id) || [];
     products.push({
       product_id: s.product_id,
       reference_name: s.reference_name,
@@ -112,6 +115,7 @@ export async function pullFromAsc(appId) {
       localizations: locs,
       ...(intro?.default ? { intro_offer: intro.default } : {}),
       ...(hasOverrides ? { intro_offer_overrides: intro.overrides } : {}),
+      ...(promos.length ? { promotional_offers: promos } : {}),
     });
   }
 
@@ -252,6 +256,76 @@ async function pullSubIntroOffer(s, introBySubId) {
     }
   }
   introBySubId.set(s.id, { default: defaultTuple, overrides });
+}
+
+// Read promotional offers for a subscription. Each promo offer is identified by
+// its `offerCode` (immutable; part of the Apple ID). Unlike intro offers, a
+// single promo offer can target many territories (each with its own price-point)
+// and a subscription can carry many promo offers simultaneously.
+//
+// Output is an array of objects suitable for push_asc.mjs to round-trip:
+//   { offer_code, name, offer_mode, duration, number_of_periods,
+//     base_price_usd, local_prices: { ISO3: amount } }
+async function pullSubPromotionalOffers(s, promosBySubId) {
+  let r;
+  try {
+    r = await ascGetAll(`/v1/subscriptions/${s.id}/promotionalOffers`, { limit: 200 });
+  } catch (e) {
+    console.warn(`pullSubPromotionalOffers(${s.product_id || s.id}): ${e.message}`);
+    return;
+  }
+  if (!r.data?.length) return;
+
+  const offers = [];
+  for (const d of r.data) {
+    const a = d.attributes || {};
+    if (!a.offerCode || !a.duration || !a.offerMode) continue;
+
+    let pricesResp;
+    try {
+      pricesResp = await ascGetAll(`/v1/subscriptionPromotionalOffers/${d.id}/prices`,
+        { include: "subscriptionPricePoint,territory", limit: 200 });
+    } catch (e) {
+      console.warn(`promo offer ${a.offerCode} prices: ${e.message}`);
+      continue;
+    }
+
+    const ppPriceById = new Map();
+    for (const inc of (pricesResp.included || [])) {
+      if (inc.type === "subscriptionPricePoints") {
+        const amt = parseFloat(inc.attributes?.customerPrice);
+        if (Number.isFinite(amt)) ppPriceById.set(inc.id, amt);
+      }
+      if (inc.type === "territories" && inc.attributes?.currency) {
+        ISO3_TO_CURRENCY.set(inc.id, inc.attributes.currency);
+      }
+    }
+
+    const localPrices = {};
+    let basePriceUsd = 0;
+    for (const p of (pricesResp.data || [])) {
+      const t = p.relationships?.territory?.data?.id;
+      const ppId = p.relationships?.subscriptionPricePoint?.data?.id;
+      if (!t || !ppId) continue;
+      const amt = ppPriceById.get(ppId);
+      if (!Number.isFinite(amt)) continue;
+      localPrices[t] = { amount: amt, currency: ISO3_TO_CURRENCY.get(t) || "" };
+      if (t === "USA") basePriceUsd = amt;
+    }
+
+    offers.push({
+      apple_id: d.id,
+      offer_code: a.offerCode,
+      name: a.name || a.offerCode,
+      offer_mode: a.offerMode,
+      duration: a.duration,
+      number_of_periods: Number.isFinite(a.numberOfPeriods) ? a.numberOfPeriods : 1,
+      base_price_usd: basePriceUsd,
+      ...(Object.keys(localPrices).length ? { local_prices: localPrices } : {}),
+    });
+  }
+
+  if (offers.length) promosBySubId.set(s.id, offers);
 }
 
 async function pullIapPrices(it, pricesByProduct) {
@@ -440,6 +514,9 @@ export function diffDocs(current, merged) {
     const bOvCount = Object.keys(b.intro_offer_overrides || {}).length;
     const aOvCount = Object.keys(a.intro_offer_overrides || {}).length;
     if (bOvCount !== aOvCount) fieldChanges.push(["intro_offer_overrides.count", bOvCount, aOvCount]);
+    const bPromoCount = (b.promotional_offers || []).length;
+    const aPromoCount = (a.promotional_offers || []).length;
+    if (bPromoCount !== aPromoCount) fieldChanges.push(["promotional_offers.count", bPromoCount, aPromoCount]);
     if (fieldChanges.length) changed.push({ product_id: pid, changes: fieldChanges });
   }
   let appInfoChange = null;
