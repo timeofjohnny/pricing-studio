@@ -90,29 +90,6 @@ async function listGroupLocalizations(groupId) {
   return out;
 }
 
-// ---------- App-info Privacy URL ----------
-async function setAppInfoPrivacyUrl(appId, locale, url) {
-  // Get the appInfo, find the localization for `locale`, PATCH privacyPolicyUrl.
-  const infos = await ascGet(`/v1/apps/${appId}/appInfos`, { limit: 1 });
-  const appInfoId = infos.data?.[0]?.id;
-  if (!appInfoId) { warn("no appInfo found — skipping"); return; }
-  const locs = await ascGetAll(`/v1/appInfos/${appInfoId}/appInfoLocalizations`, { limit: 200 });
-  const existing = locs.data.find(d => d.attributes?.locale === locale);
-  if (existing) {
-    await ascPatch(`/v1/appInfoLocalizations/${existing.id}`, {
-      data: { type: "appInfoLocalizations", id: existing.id, attributes: { privacyPolicyUrl: url } }
-    });
-  } else {
-    await ascPost("/v1/appInfoLocalizations", {
-      data: {
-        type: "appInfoLocalizations",
-        attributes: { locale, privacyPolicyUrl: url },
-        relationships: { appInfo: { data: { type: "appInfos", id: appInfoId } } },
-      }
-    });
-  }
-}
-
 // ---------- Subscription groups ----------
 async function ensureGroup(appId, refName, appleId) {
   // Prefer lookup by Apple-managed group ID (rename-stable), fall back to
@@ -1117,14 +1094,7 @@ async function main() {
   const allTerritories = tList.data.map(d => d.id);
   log(`Apple territories: ${allTerritories.length}`);
 
-  // 1) Privacy URL
-  if (config.app_info?.privacy_policy_url && !shouldSkip("privacy")) {
-    log(`App-level Privacy URL → ${config.app_info.privacy_policy_url}`);
-    await setAppInfoPrivacyUrl(appId, config.app_info.locale || "en-US", config.app_info.privacy_policy_url);
-    ok(`Privacy URL set`);
-  }
-
-  // 2) Subscription groups + subscriptions
+  // 1) Subscription groups + subscriptions
   for (const g of (config.subscription_groups || [])) {
     log(`Group: ${g.reference_name}`);
     const groupId = await ensureGroup(appId, g.reference_name, g.apple_id);
@@ -1190,7 +1160,7 @@ async function main() {
     }
   }
 
-  // 3) Non-subscription IAPs
+  // 2) Non-subscription IAPs
   const groupedPids = new Set((config.subscription_groups || []).flatMap(g => g.product_ids || []));
   const nonSub = (config.products || []).filter(p => p.type !== "subscription" && !groupedPids.has(p.product_id));
   for (const product of nonSub) {
@@ -1232,7 +1202,7 @@ async function main() {
 // Build a structured dry-run plan: read current state from Apple + the local
 // config, compute diffs per category, return JSON. No writes. Categories are
 // the granularity of the push-skip UI control:
-//   privacy, product-create, group-localizations, sub-localizations,
+//   product-create, group-localizations, sub-localizations,
 //   iap-localizations, availability, pricing, intro-offers, promo-offers,
 //   screenshots
 //
@@ -1246,7 +1216,6 @@ export async function buildPushPlan(configPath) {
   if (!appId) throw new Error(`no app_id in ${configPath}`);
 
   const plan = {
-    privacy: { ops: [] },
     "product-create": { ops: [] },
     "group-localizations": { ops: [] },
     "sub-localizations": { ops: [] },
@@ -1257,11 +1226,6 @@ export async function buildPushPlan(configPath) {
     "promo-offers": { ops: [] },
     screenshots: { ops: [] },
   };
-
-  // Privacy URL.
-  if (config.app_info?.privacy_policy_url) {
-    plan.privacy.ops.push({ kind: "update", target: "app-level Privacy URL", detail: config.app_info.privacy_policy_url });
-  }
 
   // Groups / subscriptions / IAPs — we only describe at a coarse level here.
   for (const g of (config.subscription_groups || [])) {

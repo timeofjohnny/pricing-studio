@@ -8,7 +8,7 @@ directly to the App Store Connect REST API.
 
 ## What it does
 
-- **Pull** existing IAPs, subscriptions, localizations, prices and privacy URL
+- **Pull** existing IAPs, subscriptions, localizations and prices
   from App Store Connect into a local `apps/<bundle>/pricing.json`.
 - **Edit** per-country pricing through a 175-row table — change the coefficient
   for a country, or override a single cell with an exact Apple price tier.

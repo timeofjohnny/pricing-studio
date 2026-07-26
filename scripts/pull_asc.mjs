@@ -10,7 +10,7 @@ import fs from "node:fs/promises";
 import path from "node:path";
 import { existsSync } from "node:fs";
 import { fileURLToPath } from "node:url";
-import { ascGet, ascGetAll, decodeAscId } from "./asc_api.mjs";
+import { ascGetAll, decodeAscId } from "./asc_api.mjs";
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, "..");
@@ -119,24 +119,7 @@ export async function pullFromAsc(appId) {
     });
   }
 
-  // App-info (privacy URL).
-  let app_info = null;
-  try {
-    const infos = await ascGet(`/v1/apps/${appId}/appInfos`, { limit: 1 });
-    const appInfoId = infos.data?.[0]?.id;
-    if (appInfoId) {
-      const locs = await ascGetAll(`/v1/appInfos/${appInfoId}/appInfoLocalizations`, { limit: 200 });
-      const enUS = locs.data.find(d => d.attributes.locale === "en-US") || locs.data[0];
-      if (enUS) {
-        app_info = {
-          locale: enUS.attributes.locale,
-          privacy_policy_url: enUS.attributes.privacyPolicyUrl || "",
-        };
-      }
-    }
-  } catch { /* not set up yet */ }
-
-  return { app_info, subscription_groups: groups, products };
+  return { subscription_groups: groups, products };
 }
 
 async function fetchLocalizations(url) {
@@ -358,7 +341,7 @@ async function pullIapPrices(it, pricesByProduct) {
 }
 
 // Merge ASC pull into an existing pricing.json doc.
-// - app_info / subscription_groups: replaced
+// - subscription_groups: replaced
 // - products: replaced; base_price_usd prefers ASC value, falls back to local, then 4.99
 // - tiers: per-country coefficient = local_usd / base_usd derived from asc_prices.
 //   Countries with no ASC pricing fall back to whatever bucket they were in locally.
@@ -366,7 +349,6 @@ async function pullIapPrices(it, pricesByProduct) {
 export async function mergeAscIntoDoc(doc, asc) {
   const localBaseById = new Map((doc.products || []).map(p => [p.product_id, p.base_price_usd]));
   const merged = { ...doc };
-  if (asc.app_info) merged.app_info = { ...(doc.app_info || {}), ...asc.app_info };
   merged.subscription_groups = asc.subscription_groups;
   merged.products = asc.products.map(p => {
     let base = p.base_price_usd;
@@ -519,14 +501,8 @@ export function diffDocs(current, merged) {
     if (bPromoCount !== aPromoCount) fieldChanges.push(["promotional_offers.count", bPromoCount, aPromoCount]);
     if (fieldChanges.length) changed.push({ product_id: pid, changes: fieldChanges });
   }
-  let appInfoChange = null;
-  const aInfo = merged.app_info || {};
-  const bInfo = current.app_info || {};
-  if (aInfo.privacy_policy_url !== bInfo.privacy_policy_url || aInfo.locale !== bInfo.locale) {
-    appInfoChange = { before: bInfo, after: aInfo };
-  }
   const beforeGroups = (current.subscription_groups || []).map(g => g.reference_name).sort();
   const afterGroups = (merged.subscription_groups || []).map(g => g.reference_name).sort();
   const groupsChanged = JSON.stringify(beforeGroups) !== JSON.stringify(afterGroups);
-  return { added, removed, changed, appInfoChange, groupsChanged };
+  return { added, removed, changed, groupsChanged };
 }

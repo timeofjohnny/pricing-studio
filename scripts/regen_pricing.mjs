@@ -34,7 +34,7 @@ const ZERO_DECIMAL = new Set([
 const KEY_ORDER = [
   "app_id", "bundle_id",
   "_doc", "_sources", "_last_regenerated",
-  "app_info", "review_screenshot", "subscription_groups",
+  "review_screenshot", "subscription_groups",
   "products",
   "tiers",
   "pricing",

@@ -38,7 +38,7 @@
   header .stats { color: var(--muted); font-size: 12px; }
   header .actions { margin-left: auto; display: flex; gap: 8px; }
 
-  /* Settings panel (Privacy + screenshot) */
+  /* Settings panel (presets, templates + screenshot) */
   .settings-panel { padding: 12px 20px; background: var(--surface);
                     border-bottom: 1px solid var(--border);
                     display: grid;
@@ -311,10 +311,6 @@
 
 <!-- ============== APP SETTINGS ============== -->
 <div class="settings-panel">
-  <div class="field column hide-in-template">
-    <label>Privacy URL</label>
-    <input type="url" id="app-privacy-url" placeholder="https://example.com/privacy" />
-  </div>
   <div class="field column hide-in-template">
     <label>Pricing preset</label>
     <div style="display:flex; gap:6px">
@@ -699,7 +695,7 @@
     </div>
     <div class="modal-body">
       <p id="push-warning">This will run <code>scripts/push_asc.mjs</code>:
-      apply Privacy URL, ensure subscription groups + products exist with localizations,
+      ensure subscription groups + products exist with localizations,
       and bootstrap prices in App Store Connect. <b>Per-territory PPP prices</b>
       from this UI are <b>not</b> pushed by this command — those need
       a separate price-import step. Continue?</p>
@@ -741,19 +737,9 @@
           <input type="text" id="wz-bundle-id" placeholder="com.example.app" />
         </div>
       </div>
-      <div class="grid-2">
-        <div class="field">
-          <label>App Store Connect App ID (numeric)</label>
-          <input type="text" id="wz-app-id" placeholder="e.g. 1234567890 — find in ASC URL" />
-        </div>
-        <div class="field">
-          <label>Base locale</label>
-          <select id="wz-locale"></select>
-        </div>
-      </div>
       <div class="field">
-        <label>Privacy Policy URL</label>
-        <input type="url" id="wz-privacy" placeholder="https://example.com/privacy" />
+        <label>App Store Connect App ID (numeric)</label>
+        <input type="text" id="wz-app-id" placeholder="e.g. 1234567890 — find in ASC URL" />
       </div>
     </div>
     <div class="modal-footer">
@@ -786,10 +772,6 @@
       <div class="field">
         <label>ASC App ID (numeric — find in App Store Connect URL)</label>
         <input type="text" id="ai-app-id" placeholder="e.g. 1234567890" />
-      </div>
-      <div class="field">
-        <label>Base locale (fallback for products without locale-specific data)</label>
-        <select id="ai-locale"></select>
       </div>
     </div>
     <div class="modal-footer">
@@ -827,7 +809,7 @@
     </div>
     <div class="modal-body">
       <div id="pull-asc-summary" style="color:var(--muted); font-size:12px; margin-bottom:12px">
-        Read-only fetch of products, subscription groups, localizations, app-info privacy URL and per-country prices via the App Store Connect REST API. Tiers are rebuilt from actual ASC prices.
+        Read-only fetch of products, subscription groups, localizations and per-country prices via the App Store Connect REST API. Tiers are rebuilt from actual ASC prices.
       </div>
       <div class="field" style="margin-bottom:12px">
         <label>Select app from your ASC account</label>
@@ -879,11 +861,6 @@ const APPLE_LOCALE_NAMES = {
   'uk':'Ukrainian','vi':'Vietnamese','zh-Hans':'Chinese (Simplified)',
   'zh-Hant':'Chinese (Traditional)',
 };
-function localeOptions(selected) {
-  return APPLE_LOCALES.map(l =>
-    `<option value="${l}"${l === selected ? ' selected' : ''}>${l} — ${APPLE_LOCALE_NAMES[l] || l}</option>`).join('');
-}
-
 const REGION_ORDER = [
   'США и Канада',
   'Европа',
@@ -916,7 +893,6 @@ const state = {
   groupEdits: new Map(),         // group_ref_name -> partial group
   groupDeletes: new Set(),
   groupAdds: [],
-  appInfoEdit: null,             // {privacy_policy_url}
   screenshotPath: null,          // optional new path (after upload)
   selected: new Set(),
   sort: { key: 'region', dir: 1 },
@@ -1043,14 +1019,10 @@ function effGroups() {
   return [...base, ...state.groupAdds];
 }
 
-function effPrivacyUrl() {
-  return state.appInfoEdit?.privacy_policy_url ?? state.doc.app_info?.privacy_policy_url ?? '';
-}
-
 function totalDirty() {
   return state.edits.size + state.priceEdits.size + state.introEdits.size + state.productEdits.size + state.productDeletes.size
        + state.productAdds.length + state.groupEdits.size + state.groupDeletes.size
-       + state.groupAdds.length + (state.appInfoEdit ? 1 : 0)
+       + state.groupAdds.length
        + (state.screenshotPath ? 1 : 0)
        + (state.docFieldEdits ? Object.keys(state.docFieldEdits).length : 0)
        + state.promoEdits.size + state.promoAdds.length + state.promoDeletes.size;
@@ -1156,11 +1128,8 @@ function populateFilters() {
   cSel.innerHTML = '<option value="">All</option>' + currencies.map(c => `<option>${c}</option>`).join('');
 }
 
-// ===== Settings (Privacy URL + screenshot) =====
+// ===== Settings (presets, templates + screenshot) =====
 function renderSettings() {
-  const urlInput = document.getElementById('app-privacy-url');
-  urlInput.value = effPrivacyUrl();
-  urlInput.classList.toggle('dirty', !!state.appInfoEdit);
   const screenshot = state.screenshotPath || state.doc.review_screenshot || '';
   const img = document.getElementById('screenshot-img');
   const placeholder = document.getElementById('screenshot-placeholder');
@@ -1389,7 +1358,6 @@ function resetAllEdits() {
   state.groupEdits.clear();
   state.groupDeletes.clear();
   state.groupAdds.length = 0;
-  state.appInfoEdit = null;
   state.screenshotPath = null;
   state.docFieldEdits = null;
   state.selected.clear();
@@ -1797,7 +1765,6 @@ function updateSaveButtons() {
     if (state.groupEdits.size) parts.push(`${state.groupEdits.size} group edit`);
     if (state.groupAdds.length) parts.push(`${state.groupAdds.length} added group`);
     if (state.groupDeletes.size) parts.push(`${state.groupDeletes.size} deleted group`);
-    if (state.appInfoEdit) parts.push('privacy URL');
     if (state.screenshotPath) parts.push('screenshot');
     if (state.docFieldEdits && Object.keys(state.docFieldEdits).length) parts.push(`${Object.keys(state.docFieldEdits).length} app field`);
     setStatus(`${total} unsaved: ${parts.join(', ')}`, 'dirty');
@@ -2338,16 +2305,6 @@ document.getElementById('mg-delete').addEventListener('click', () => {
   toast('Group marked for deletion', 'warn');
 });
 
-// ===== Settings (Privacy URL) =====
-document.getElementById('app-privacy-url').addEventListener('input', e => {
-  const v = e.target.value.trim();
-  const orig = state.doc.app_info?.privacy_policy_url ?? '';
-  if (v === orig) { state.appInfoEdit = null; }
-  else state.appInfoEdit = { ...(state.doc.app_info || { locale: 'en-US' }), privacy_policy_url: v };
-  e.target.classList.toggle('dirty', !!state.appInfoEdit);
-  updateSaveButtons();
-});
-
 // ===== Screenshot upload — click on image area to replace =====
 document.getElementById('screenshot-preview').addEventListener('click', () => {
   document.getElementById('screenshot-file').click();
@@ -2703,9 +2660,6 @@ async function save() {
   // Build resulting doc
   const doc = JSON.parse(JSON.stringify(state.doc));
 
-  // app_info
-  if (state.appInfoEdit) doc.app_info = state.appInfoEdit;
-
   // review_screenshot
   if (state.screenshotPath) doc.review_screenshot = state.screenshotPath;
 
@@ -2865,7 +2819,6 @@ async function save() {
         tiers: doc.tiers,
         products: doc.products,
         subscription_groups: doc.subscription_groups,
-        app_info: doc.app_info,
         review_screenshot: doc.review_screenshot,
         app_id: state.docFieldEdits?.app_id ?? doc.app_id,
         bundle_id: state.docFieldEdits?.bundle_id ?? doc.bundle_id,
@@ -2952,7 +2905,6 @@ function pushPreflight() {
 // by category; the UI lets the user check/uncheck each one. Categories that
 // involve deletions default to OFF (must opt in), others default to ON.
 const PUSH_CATEGORIES = [
-  { key: 'privacy',             label: 'App-level Privacy URL',  safeByDefault: true },
   { key: 'product-create',      label: 'Create / rename products',safeByDefault: true },
   { key: 'group-localizations', label: 'Group localizations',     safeByDefault: true },
   { key: 'sub-localizations',   label: 'Subscription localizations', safeByDefault: true },
@@ -3193,8 +3145,6 @@ function collectWizard() {
     bundle_id: document.getElementById('wz-bundle-id').value.trim(),
     app_id: document.getElementById('wz-app-id').value.trim(),
     name: document.getElementById('wz-name').value.trim(),
-    base_locale: document.getElementById('wz-locale').value,
-    privacy_url: document.getElementById('wz-privacy').value.trim(),
   };
 }
 
@@ -3202,8 +3152,6 @@ document.getElementById('btn-new-app').addEventListener('click', () => {
   document.getElementById('wz-name').value = '';
   document.getElementById('wz-bundle-id').value = '';
   document.getElementById('wz-app-id').value = '';
-  document.getElementById('wz-privacy').value = '';
-  document.getElementById('wz-locale').innerHTML = localeOptions('en-US');
   openModal('modal-wizard');
 });
 
@@ -3213,9 +3161,6 @@ document.getElementById('wz-create').addEventListener('click', async () => {
   // Validation: only format checks on non-empty values (everything is optional).
   if (data.bundle_id && !/^[a-zA-Z0-9._-]+$/.test(data.bundle_id)) {
     toast('Bundle ID format invalid', 'err'); return;
-  }
-  if (data.privacy_url && !/^https?:\/\//.test(data.privacy_url)) {
-    toast('Privacy URL must start with http(s)://', 'err'); return;
   }
   btn.disabled = true;
   btn.textContent = 'Creating…';
@@ -3725,8 +3670,8 @@ document.getElementById('pull-asc-preview').addEventListener('click', async () =
       ? `<div style="color:var(--accent); margin-bottom:10px"><b>Will download ASC app locally:</b> <code>${escapeHtml(s.target_bundle)}</code></div>`
       : '';
     sections.push(intro);
-    sections.push(`<div style="margin-bottom:10px"><b>ASC has:</b> ${s.products} product(s) · ${s.groups} subscription group(s) · app-info ${s.has_app_info ? '✓' : '✗'}</div>`);
-    if (d.added.length === 0 && d.removed.length === 0 && d.changed.length === 0 && !d.appInfoChange && !d.groupsChanged && !s.will_create_app) {
+    sections.push(`<div style="margin-bottom:10px"><b>ASC has:</b> ${s.products} product(s) · ${s.groups} subscription group(s)</div>`);
+    if (d.added.length === 0 && d.removed.length === 0 && d.changed.length === 0 && !d.groupsChanged && !s.will_create_app) {
       sections.push('<div style="color:var(--ok)">Local matches ASC. Nothing to change.</div>');
       applyBtn.disabled = true;
     } else {
@@ -3747,9 +3692,6 @@ document.getElementById('pull-asc-preview').addEventListener('click', async () =
             p.changes.map(c => `<li style="color:var(--muted)">${escapeHtml(c[0])}: <span>${escapeHtml(String(c[1]))}</span> → <span style="color:var(--accent)">${escapeHtml(String(c[2]))}</span></li>`).join('')
           }</ul></li>`).join('')
         }</ul>`);
-      }
-      if (d.appInfoChange) {
-        sections.push(`<div><b>app_info</b></div><ul style="margin:4px 0 8px 18px"><li>privacy_policy_url: <span style="color:var(--muted)">${escapeHtml(d.appInfoChange.before.privacy_policy_url || '∅')}</span> → <span style="color:var(--accent)">${escapeHtml(d.appInfoChange.after.privacy_policy_url || '∅')}</span></li></ul>`);
       }
       if (d.groupsChanged) {
         sections.push('<div><b>subscription_groups changed</b></div>');
@@ -3797,8 +3739,6 @@ document.getElementById('btn-edit-app').addEventListener('click', () => {
   const doc = state.doc || {};
   document.getElementById('ai-bundle-id').value = state.docFieldEdits?.bundle_id ?? doc.bundle_id ?? '';
   document.getElementById('ai-app-id').value = state.docFieldEdits?.app_id ?? doc.app_id ?? '';
-  const locale = state.appInfoEdit?.locale ?? doc.app_info?.locale ?? 'en-US';
-  document.getElementById('ai-locale').innerHTML = localeOptions(locale);
   openModal('modal-app-info');
 });
 
@@ -3806,7 +3746,6 @@ document.getElementById('ai-save').addEventListener('click', () => {
   const doc = state.doc || {};
   const newBundle = document.getElementById('ai-bundle-id').value.trim();
   const newAppId = document.getElementById('ai-app-id').value.trim();
-  const newLocale = document.getElementById('ai-locale').value;
 
   if (!newBundle || !/^[a-zA-Z0-9._-]+$/.test(newBundle)) {
     toast('Bundle ID invalid', 'err'); return;
@@ -3819,16 +3758,6 @@ document.getElementById('ai-save').addEventListener('click', () => {
   if (newAppId !== doc.app_id) state.docFieldEdits.app_id = newAppId;
   else delete state.docFieldEdits.app_id;
   if (Object.keys(state.docFieldEdits).length === 0) state.docFieldEdits = null;
-
-  // app_info.locale edit
-  const origLocale = doc.app_info?.locale ?? 'en-US';
-  const origPrivacy = doc.app_info?.privacy_policy_url ?? '';
-  const newPrivacy = state.appInfoEdit?.privacy_policy_url ?? origPrivacy;
-  if (newLocale !== origLocale || newPrivacy !== origPrivacy) {
-    state.appInfoEdit = { ...(doc.app_info || {}), locale: newLocale, privacy_policy_url: newPrivacy };
-  } else {
-    state.appInfoEdit = null;
-  }
 
   closeModal('modal-app-info');
   updateSaveButtons();
