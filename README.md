@@ -1,128 +1,170 @@
 # Pricing Studio
 
-Local web UI for managing iOS in-app-purchase / subscription pricing across all
-175 App Store territories. No CLI, no jq, no npm — just Node.js (v20+) talking
-directly to the App Store Connect REST API.
+A local studio for managing App Store in-app purchase pricing across all 175
+territories. It reads and writes App Store Connect directly, keeps your catalog
+in plain JSON files on your own machine, and never sends anything anywhere until
+you press push.
 
-![screenshot placeholder](.github/screenshot.png)
+```bash
+cp .env.example .env.local   # add your App Store Connect API key
+npm install
+npm run dev                  # http://localhost:3000
+```
 
 ## What it does
 
-- **Pull** existing IAPs, subscriptions, localizations and prices
-  from App Store Connect into a local `apps/<bundle>/pricing.json`.
-- **Edit** per-country pricing through a 175-row table — change the coefficient
-  for a country, or override a single cell with an exact Apple price tier.
-- **Apply presets** built from public datasets:
-  - **World Bank PPP** (raw `PA.NUS.PPP / PA.NUS.FCRF`, 175-country coverage
-    via iosdevmax fallback)
-  - **Big Mac Index** (54 countries) + PPP fallback for the rest
-- **Push** the result back to App Store Connect. Diff-first: only what actually
-  changed gets POSTed. Idempotent re-runs do near-zero writes.
+**Prices every territory from one number.** You set a base price in USD and a
+coefficient per territory; the studio converts at live exchange rates and snaps
+the result onto the exact price points Apple sells. Charming prices are
+preferred, so a computed 5.12 € becomes 4.99 €, and a computed ¥1187 becomes
+¥1200.
 
-## Quick start
+**Keeps intent, not output.** The document stores the base price, the
+coefficients and whatever prices you pinned by hand — nothing else. Change one
+coefficient and every affected territory follows. A pinned price stays pinned
+until you release it.
+
+**Previews before it writes.** Pull shows a diff before touching your files.
+Push shows a plan, grouped into categories you can switch off individually;
+anything that would delete something upstream starts switched off. Both
+directions are idempotent: running them twice does close to nothing the second
+time.
+
+**Nothing reaches disk until you save.** Applying a preset, applying a template,
+pulling from Apple and opening an old snapshot all land in the editor as unsaved
+changes — you see the effect across all 175 rows first, then save or discard. The
+save itself is preceded by an automatic snapshot, so even a committed mistake is
+one click from being undone.
+
+## Setting up API access
+
+1. In App Store Connect, go to **Users and Access → Integrations → App Store
+   Connect API** and create a key with the **App Manager** role. Lower roles can
+   read but not write, so pushes will fail.
+2. Download the `.p8` file — Apple allows this once.
+3. Put the key id, issuer id and the file's contents into `.env.local`, or store
+   them in the macOS Keychain under the service `pricing-studio` (see
+   `.env.example` for the exact commands).
+
+The first time you price anything, sync Apple's price-point ladder from
+**Settings → Reference data**. It takes about a minute and is cached for a
+month; without it, prices are rounded rather than snapped to real tiers.
+
+## The layout
+
+Three screens, because almost everything belongs next to the prices it changes.
+
+**Pricing** is the workspace. The header carries the controls that rewrite what
+is below it — a template for the catalog, a preset for the coefficients, and
+pull/push against Apple. Under it sits the product strip, where each card is a
+column in the table and its base price is editable in place. Then the table
+itself: 175 territories, sortable and filterable, with inline coefficients,
+per-cell pinned prices and introductory offers.
+
+**History** lists the snapshots taken before each save. Opening one loads it
+back into the editor for review rather than overwriting anything.
+
+**Settings** holds what is genuinely configuration: the app's identity, the
+status of your API credentials, and the reference data every price depends on.
+
+## How a price is computed
+
+```
+base price (USD) × territory coefficient × exchange rate
+  → nearest Apple price point, preferring charming values within 8%
+```
+
+A pinned price skips the formula entirely. Presets are just coefficient sets:
+the built-in ones derive from World Bank purchasing-power parity and The
+Economist's Big Mac index, with a curated fallback for territories those omit —
+so every territory always has a value and none get silently dropped on push.
+
+## Working from the command line
 
 ```bash
-git clone <your-fork> && cd pricing-studio
-cp .env.example .env
-# Fill ASC_KEY_ID / ASC_ISSUER_ID / ASC_PRIVATE_KEY_PEM in .env
-node scripts/pricing_ui.mjs
-# → opens http://127.0.0.1:8765
+npm run list                 # apps, presets and templates in this workspace
+npm run pull                 # list apps visible to your API key
+npm run pull -- 1234567890   # pull one app (add --dry-run to preview only)
+npm run push                 # print the plan for the active app
+npm run push -- --apply      # actually write to App Store Connect
+npm run push -- --apply --skip pricing,screenshots
+
+npm run sync:fx              # refresh exchange rates
+npm run sync:price-points    # refresh Apple's price-point ladder
+npm run preset:ppp           # rebuild the World Bank PPP preset
+npm run preset:bigmac        # rebuild the Big Mac preset
 ```
 
-### Getting an App Store Connect API key
+## Tests
 
-1. https://appstoreconnect.apple.com → Users and Access → Integrations
-2. Click "+" → role **App Manager** (needed for write/push)
-3. Download the `.p8` file (you can only download once — keep it safe)
-4. Note the **Key ID** (10 chars) and **Issuer ID** (UUID)
-5. Paste contents into `.env`
-
-## Workflow
-
-1. Open http://127.0.0.1:8765
-2. Click **Pull from ASC** → select your app → Apply
-3. Edit coefficients in the table (cells under each product column show local
-   prices snapped to real Apple price tiers)
-4. **Save** (writes `apps/<bundle>/pricing.json` and regenerates pricing rows)
-5. **Push to ASC** when ready
-
-## Pricing model
-
-Each country sits in exactly one tier bucket. Tier = pricing class coefficient
-applied to `base_price_usd`:
-
-```json
-"tiers": {
-  "1.00": ["USA"],
-  "0.80": ["DEU", "FRA", "GBR", ...],
-  "0.30": ["RUS", "UKR", "BLR", ...],
-  ...
-}
+```bash
+npm test                     # everything, about a second
+npm run test:watch           # re-run on change
+npm run test:ui              # browser reporter
 ```
 
-The local price for a country = `base_price_usd × coef × fx_to_local → snap to
-nearest Apple tier (with .99 / .95 / .49 charm preference)`.
+Tests run against a throwaway workspace: the setup points `PRICING_STUDIO_ROOT`
+at a fresh temporary directory and supplies a generated signing key, so nothing
+under `apps/` is ever read or written and no request could be accepted by Apple.
+App Store Connect itself is stubbed at the `fetch` boundary, which keeps the real
+request building, paging, retries and error mapping under test.
 
-Per-product, per-country overrides live in `products[].local_prices` and take
-precedence over the coefficient formula. Set them via the dropdown that opens
-when you click on a price cell.
-
-## Data sources
-
-- **Apple price-tier catalog** — `scripts/fetch_apple_tiers.mjs`, refreshed
-  every 30 days.
-- **FX rates** — [fawazahmed0/exchange-api](https://github.com/fawazahmed0/exchange-api)
-  via CDN, refreshed every 24h.
-- **PPP** — [World Bank Open Data](https://data.worldbank.org/)
-  (`PA.NUS.PPP / PA.NUS.FCRF`).
-- **Big Mac** — [The Economist big-mac-data](https://github.com/TheEconomist/big-mac-data).
-- **iosdevmax fallback** — [iosdevmax/ppp-pricing](https://github.com/iosdevmax/ppp-pricing)
-  for territories World Bank doesn't cover (microstates, sanctioned regions,
-  Taiwan).
-
-## Architecture
+## Where things live
 
 ```
-scripts/
-  asc_api.mjs              JWT auth + REST helpers (GET / POST / PATCH / DELETE)
-  pull_asc.mjs             read products + prices + localizations from ASC
-  push_asc.mjs             write back to ASC (diff-first, parallel POSTs)
-  fetch_apple_tiers.mjs    sync Apple's price-tier catalog
-  fetch_ppp.mjs            sync World Bank PPP table
-  fetch_bigmac.mjs         sync Big Mac Index
-  fetch_iosdevmax.mjs      sync iosdevmax fallback table
-  regen_pricing.mjs        recompute per-country pricing rows (FX × coef → tier snap)
-  regen_presets.mjs        rebuild data-driven presets from their caches
-  pricing_ui.mjs           HTTP server (~25 endpoints) — single file
-  pricing_ui.html          Single-page UI (~2500 lines vanilla JS)
-
-presets/
-  world-bank-ppp.json      seed preset, full 175-country coverage
-  big-mac-hybrid.json      seed preset, Big Mac + PPP fallback
-
-apps/<bundle_id>/
-  pricing.json             one file per app — products, groups, tiers, pricing rows
+apps/<bundle id>/app.json    one document per app: catalog, coefficients, pinned prices
+presets/<slug>.json          coefficient sets
+templates/<slug>.json        catalog blueprints, with {bundle} placeholders
+assets/                      review screenshots
+data/territories.json        Apple's territory catalog
+.studio/                     active app, caches, snapshots — all regenerable
 ```
 
-All state lives in plain JSON files. No database. No build step.
+```
+src/core/domain/             schema, Apple's vocabulary, the territory catalog
+src/core/pricing/            the engine: FX, price points, resolution
+src/core/asc/                App Store Connect: client, pull, merge, push, plan
+src/core/migration/          reading the 1.x format
+src/server/                  storage, services and server actions
+src/features/                one folder per area of the UI
+src/components/ui/           shadcn/ui primitives
+cli/                         the same operations, without a browser
+```
 
-## Rate limits
+`src/core` knows nothing about React or Next.js, and the pricing engine runs
+unchanged in the browser and on the server — which is why the price previewed in
+the table is byte-for-byte the price that gets pushed.
 
-Apple ASC API allows ~3500 requests per hour per JWT token. A typical push
-makes 30–600 requests depending on how much actually changed. If you hit a 429
-the client backs off automatically (1s → 2s → 4s → 8s).
+## Upgrading from 1.x
 
-## Caveats
+```bash
+npm run migrate
+```
 
-- **JSON:API atomic operations** for IAP price schedules use a non-standard
-  `${manualPriceN}` template-ID syntax — verified to work against Apple's API
-  but undocumented.
-- **Subscription pricing** can't be set in bulk — Apple requires one
-  `POST /v1/subscriptionPrices` per (subscription, territory).
-- Apple Auto-Equalize adds country-specific VAT to the prices you push, so a
-  re-pull may show slightly different ratios from what you set. Set
-  `products[].local_prices[iso3]` to override exactly.
+This reads the old `apps/*/pricing.json`, presets, templates, caches and
+snapshots, and writes them in the current format. Nothing is deleted.
+
+The one substantive change is pricing. Version 1 wrote every computed
+per-territory price back into the document, which made a stored price
+indistinguishable from a derived one — and meant changing a coefficient had no
+visible effect. The migration recomputes each stored price and keeps an override
+only where it genuinely differs. On a real catalog that turned 700 stored prices
+into 7 real overrides, and shrank the document from 184 KB to 24 KB.
+
+## Notes on Apple's API
+
+- **Promotional offer codes are permanent.** Apple reserves the code and name
+  after deletion, so an offer's identity can never be edited. The studio locks
+  those fields once an offer exists upstream and tells you to use a new code.
+- **Subscription prices are one POST per territory.** There is no bulk endpoint,
+  so a full re-price is a few hundred requests. The client runs six at a time and
+  retries anything that stalls, one at a time, reporting whatever still fails.
+- **Auto-equalization adds local tax.** Apple may adjust what you push. Pull
+  afterwards to see exactly what it settled on; anything that no longer matches
+  the coefficient comes back as a pinned price.
+- **Rate limits** are roughly 3500 requests per hour per key. The client backs
+  off on 429 and 5xx: 1s, 2s, 4s, 8s.
 
 ## License
 
-MIT. See LICENSE.
+MIT. See [LICENSE](LICENSE).

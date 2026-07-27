@@ -1,33 +1,39 @@
-# Local secrets — never commit
+# Secrets — never commit
 .env
 .env.local
+.env*.local
 
-# Local state
-.current-app
-.default-preset
-.default-template
+# Generated workspace state: active app, caches, snapshots, legacy backup
+.studio/
 
-# Regenerable caches
-.pricing_cache_*.json
-
-# Server-side snapshots before destructive ops
-.pricing_history/
-
-# Per-app pricing data (each user creates their own)
+# Per-app pricing documents. Each user works on their own apps; the directory
+# itself is tracked so a fresh clone has somewhere to write.
 apps/*
 !apps/.gitkeep
 
-# User-uploaded review screenshots (app-specific assets)
-appicon/
+# Review screenshots are app-specific binaries
+assets/
 
-# User-specific product templates (snapshots of product/group config)
-# Only the seed templates are tracked.
+# Presets and templates are shared building blocks and stay tracked, except the
+# ones a user captures from their own app.
+presets/*
+!presets/world-bank-ppp.json
+!presets/big-mac-hybrid.json
 templates/*
 !templates/three-tier-subscription.json
 
-# Node
+# Build output
+.next/
+out/
+*.tsbuildinfo
+next-env.d.ts
+
+# Dependencies
 node_modules/
+
+# Logs
 *.log
+npm-debug.log*
 
 # macOS
 .DS_Store

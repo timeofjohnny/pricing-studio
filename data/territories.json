@@ -1,0 +1,1428 @@
+{
+  "version": 1,
+  "note": "Apple App Store territory catalog. Regenerate with: npm run cli -- sync-territories",
+  "regions": [
+    {
+      "id": "us_canada",
+      "name": "United States and Canada"
+    },
+    {
+      "id": "europe",
+      "name": "Europe"
+    },
+    {
+      "id": "africa_middle_east_india",
+      "name": "Africa, Middle East, and India"
+    },
+    {
+      "id": "latin_america_caribbean",
+      "name": "Latin America and the Caribbean"
+    },
+    {
+      "id": "asia_pacific",
+      "name": "Asia Pacific"
+    }
+  ],
+  "territories": [
+    {
+      "code": "CAN",
+      "iso2": "CA",
+      "name": "Canada",
+      "nameRu": "Канада",
+      "currency": "CAD",
+      "region": "us_canada"
+    },
+    {
+      "code": "USA",
+      "iso2": "US",
+      "name": "United States",
+      "nameRu": "США",
+      "currency": "USD",
+      "region": "us_canada"
+    },
+    {
+      "code": "ALB",
+      "iso2": "AL",
+      "name": "Albania",
+      "nameRu": "Албания",
+      "currency": "USD",
+      "region": "europe"
+    },
+    {
+      "code": "AUT",
+      "iso2": "AT",
+      "name": "Austria",
+      "nameRu": "Австрия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "BLR",
+      "iso2": "BY",
+      "name": "Belarus",
+      "nameRu": "Беларусь",
+      "currency": "USD",
+      "region": "europe"
+    },
+    {
+      "code": "BEL",
+      "iso2": "BE",
+      "name": "Belgium",
+      "nameRu": "Бельгия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "BIH",
+      "iso2": "BA",
+      "name": "Bosnia and Herzegovina",
+      "nameRu": "Босния и Герцеговина",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "BGR",
+      "iso2": "BG",
+      "name": "Bulgaria",
+      "nameRu": "Болгария",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "HRV",
+      "iso2": "HR",
+      "name": "Croatia",
+      "nameRu": "Хорватия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "CYP",
+      "iso2": "CY",
+      "name": "Cyprus",
+      "nameRu": "Кипр",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "CZE",
+      "iso2": "CZ",
+      "name": "Czechia",
+      "nameRu": "Чехия",
+      "currency": "CZK",
+      "region": "europe"
+    },
+    {
+      "code": "DNK",
+      "iso2": "DK",
+      "name": "Denmark",
+      "nameRu": "Дания",
+      "currency": "DKK",
+      "region": "europe"
+    },
+    {
+      "code": "EST",
+      "iso2": "EE",
+      "name": "Estonia",
+      "nameRu": "Эстония",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "FIN",
+      "iso2": "FI",
+      "name": "Finland",
+      "nameRu": "Финляндия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "FRA",
+      "iso2": "FR",
+      "name": "France",
+      "nameRu": "Франция",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "DEU",
+      "iso2": "DE",
+      "name": "Germany",
+      "nameRu": "Германия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "GRC",
+      "iso2": "GR",
+      "name": "Greece",
+      "nameRu": "Греция",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "HUN",
+      "iso2": "HU",
+      "name": "Hungary",
+      "nameRu": "Венгрия",
+      "currency": "HUF",
+      "region": "europe"
+    },
+    {
+      "code": "ISL",
+      "iso2": "IS",
+      "name": "Iceland",
+      "nameRu": "Исландия",
+      "currency": "USD",
+      "region": "europe"
+    },
+    {
+      "code": "IRL",
+      "iso2": "IE",
+      "name": "Ireland",
+      "nameRu": "Ирландия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "ITA",
+      "iso2": "IT",
+      "name": "Italy",
+      "nameRu": "Италия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "XKS",
+      "iso2": "XK",
+      "name": "Kosovo",
+      "nameRu": "Косово",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "LVA",
+      "iso2": "LV",
+      "name": "Latvia",
+      "nameRu": "Латвия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "LTU",
+      "iso2": "LT",
+      "name": "Lithuania",
+      "nameRu": "Литва",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "LUX",
+      "iso2": "LU",
+      "name": "Luxembourg",
+      "nameRu": "Люксембург",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "MLT",
+      "iso2": "MT",
+      "name": "Malta",
+      "nameRu": "Мальта",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "MDA",
+      "iso2": "MD",
+      "name": "Moldova",
+      "nameRu": "Молдавия",
+      "currency": "USD",
+      "region": "europe"
+    },
+    {
+      "code": "MNE",
+      "iso2": "ME",
+      "name": "Montenegro",
+      "nameRu": "Черногория",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "NLD",
+      "iso2": "NL",
+      "name": "Netherlands",
+      "nameRu": "Нидерланды",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "MKD",
+      "iso2": "MK",
+      "name": "North Macedonia",
+      "nameRu": "Северная Македония",
+      "currency": "USD",
+      "region": "europe"
+    },
+    {
+      "code": "NOR",
+      "iso2": "NO",
+      "name": "Norway",
+      "nameRu": "Норвегия",
+      "currency": "NOK",
+      "region": "europe"
+    },
+    {
+      "code": "POL",
+      "iso2": "PL",
+      "name": "Poland",
+      "nameRu": "Польша",
+      "currency": "PLN",
+      "region": "europe"
+    },
+    {
+      "code": "PRT",
+      "iso2": "PT",
+      "name": "Portugal",
+      "nameRu": "Португалия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "ROU",
+      "iso2": "RO",
+      "name": "Romania",
+      "nameRu": "Румыния",
+      "currency": "RON",
+      "region": "europe"
+    },
+    {
+      "code": "RUS",
+      "iso2": "RU",
+      "name": "Russia",
+      "nameRu": "Россия",
+      "currency": "RUB",
+      "region": "europe"
+    },
+    {
+      "code": "SRB",
+      "iso2": "RS",
+      "name": "Serbia",
+      "nameRu": "Сербия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "SVK",
+      "iso2": "SK",
+      "name": "Slovakia",
+      "nameRu": "Словакия",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "SVN",
+      "iso2": "SI",
+      "name": "Slovenia",
+      "nameRu": "Словения",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "ESP",
+      "iso2": "ES",
+      "name": "Spain",
+      "nameRu": "Испания",
+      "currency": "EUR",
+      "region": "europe"
+    },
+    {
+      "code": "SWE",
+      "iso2": "SE",
+      "name": "Sweden",
+      "nameRu": "Швеция",
+      "currency": "SEK",
+      "region": "europe"
+    },
+    {
+      "code": "CHE",
+      "iso2": "CH",
+      "name": "Switzerland",
+      "nameRu": "Швейцария",
+      "currency": "CHF",
+      "region": "europe"
+    },
+    {
+      "code": "TUR",
+      "iso2": "TR",
+      "name": "Turkey",
+      "nameRu": "Турция",
+      "currency": "TRY",
+      "region": "europe"
+    },
+    {
+      "code": "UKR",
+      "iso2": "UA",
+      "name": "Ukraine",
+      "nameRu": "Украина",
+      "currency": "USD",
+      "region": "europe"
+    },
+    {
+      "code": "GBR",
+      "iso2": "GB",
+      "name": "United Kingdom",
+      "nameRu": "Великобритания",
+      "currency": "GBP",
+      "region": "europe"
+    },
+    {
+      "code": "AFG",
+      "iso2": "AF",
+      "name": "Afghanistan",
+      "nameRu": "Афганистан",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "DZA",
+      "iso2": "DZ",
+      "name": "Algeria",
+      "nameRu": "Алжир",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "AGO",
+      "iso2": "AO",
+      "name": "Angola",
+      "nameRu": "Ангола",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "ARM",
+      "iso2": "AM",
+      "name": "Armenia",
+      "nameRu": "Армения",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "AZE",
+      "iso2": "AZ",
+      "name": "Azerbaijan",
+      "nameRu": "Азербайджан",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "BHR",
+      "iso2": "BH",
+      "name": "Bahrain",
+      "nameRu": "Бахрейн",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "BEN",
+      "iso2": "BJ",
+      "name": "Benin",
+      "nameRu": "Бенин",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "BWA",
+      "iso2": "BW",
+      "name": "Botswana",
+      "nameRu": "Ботсвана",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "BFA",
+      "iso2": "BF",
+      "name": "Burkina Faso",
+      "nameRu": "Буркина-Фасо",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "CMR",
+      "iso2": "CM",
+      "name": "Cameroon",
+      "nameRu": "Камерун",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "CPV",
+      "iso2": "CV",
+      "name": "Cape Verde",
+      "nameRu": "Кабо-Верде",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "TCD",
+      "iso2": "TD",
+      "name": "Chad",
+      "nameRu": "Чад",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "COD",
+      "iso2": "CD",
+      "name": "DR Congo",
+      "nameRu": "Демократическая Республика Конго",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "EGY",
+      "iso2": "EG",
+      "name": "Egypt",
+      "nameRu": "Египет",
+      "currency": "EGP",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "SWZ",
+      "iso2": "SZ",
+      "name": "Eswatini",
+      "nameRu": "Эсватини",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "GAB",
+      "iso2": "GA",
+      "name": "Gabon",
+      "nameRu": "Габон",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "GMB",
+      "iso2": "GM",
+      "name": "Gambia",
+      "nameRu": "Гамбия",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "GEO",
+      "iso2": "GE",
+      "name": "Georgia",
+      "nameRu": "Грузия",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "GHA",
+      "iso2": "GH",
+      "name": "Ghana",
+      "nameRu": "Гана",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "GNB",
+      "iso2": "GW",
+      "name": "Guinea-Bissau",
+      "nameRu": "Гвинея-Бисау",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "IND",
+      "iso2": "IN",
+      "name": "India",
+      "nameRu": "Индия",
+      "currency": "INR",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "IRQ",
+      "iso2": "IQ",
+      "name": "Iraq",
+      "nameRu": "Ирак",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "ISR",
+      "iso2": "IL",
+      "name": "Israel",
+      "nameRu": "Израиль",
+      "currency": "ILS",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "CIV",
+      "iso2": "CI",
+      "name": "Ivory Coast",
+      "nameRu": "Кот-д’Ивуар",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "JOR",
+      "iso2": "JO",
+      "name": "Jordan",
+      "nameRu": "Иордания",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "KEN",
+      "iso2": "KE",
+      "name": "Kenya",
+      "nameRu": "Кения",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "KWT",
+      "iso2": "KW",
+      "name": "Kuwait",
+      "nameRu": "Кувейт",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "LBN",
+      "iso2": "LB",
+      "name": "Lebanon",
+      "nameRu": "Ливан",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "LBR",
+      "iso2": "LR",
+      "name": "Liberia",
+      "nameRu": "Либерия",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "LBY",
+      "iso2": "LY",
+      "name": "Libya",
+      "nameRu": "Ливия",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "MDG",
+      "iso2": "MG",
+      "name": "Madagascar",
+      "nameRu": "Мадагаскар",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "MWI",
+      "iso2": "MW",
+      "name": "Malawi",
+      "nameRu": "Малави",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "MLI",
+      "iso2": "ML",
+      "name": "Mali",
+      "nameRu": "Мали",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "MRT",
+      "iso2": "MR",
+      "name": "Mauritania",
+      "nameRu": "Мавритания",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "MUS",
+      "iso2": "MU",
+      "name": "Mauritius",
+      "nameRu": "Маврикий",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "MAR",
+      "iso2": "MA",
+      "name": "Morocco",
+      "nameRu": "Марокко",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "MOZ",
+      "iso2": "MZ",
+      "name": "Mozambique",
+      "nameRu": "Мозамбик",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "NAM",
+      "iso2": "NA",
+      "name": "Namibia",
+      "nameRu": "Намибия",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "NER",
+      "iso2": "NE",
+      "name": "Niger",
+      "nameRu": "Нигер",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "NGA",
+      "iso2": "NG",
+      "name": "Nigeria",
+      "nameRu": "Нигерия",
+      "currency": "NGN",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "OMN",
+      "iso2": "OM",
+      "name": "Oman",
+      "nameRu": "Оман",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "QAT",
+      "iso2": "QA",
+      "name": "Qatar",
+      "nameRu": "Катар",
+      "currency": "QAR",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "COG",
+      "iso2": "CG",
+      "name": "Republic of the Congo",
+      "nameRu": "Республика Конго",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "RWA",
+      "iso2": "RW",
+      "name": "Rwanda",
+      "nameRu": "Руанда",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "STP",
+      "iso2": "ST",
+      "name": "São Tomé and Príncipe",
+      "nameRu": "Сан-Томе и Принсипи",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "SAU",
+      "iso2": "SA",
+      "name": "Saudi Arabia",
+      "nameRu": "Саудовская Аравия",
+      "currency": "SAR",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "SEN",
+      "iso2": "SN",
+      "name": "Senegal",
+      "nameRu": "Сенегал",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "SYC",
+      "iso2": "SC",
+      "name": "Seychelles",
+      "nameRu": "Сейшельские острова",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "SLE",
+      "iso2": "SL",
+      "name": "Sierra Leone",
+      "nameRu": "Сьерра-Леоне",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "ZAF",
+      "iso2": "ZA",
+      "name": "South Africa",
+      "nameRu": "ЮАР",
+      "currency": "ZAR",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "TZA",
+      "iso2": "TZ",
+      "name": "Tanzania",
+      "nameRu": "Танзания",
+      "currency": "TZS",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "TUN",
+      "iso2": "TN",
+      "name": "Tunisia",
+      "nameRu": "Тунис",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "UGA",
+      "iso2": "UG",
+      "name": "Uganda",
+      "nameRu": "Уганда",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "ARE",
+      "iso2": "AE",
+      "name": "United Arab Emirates",
+      "nameRu": "Объединенные Арабские Эмираты",
+      "currency": "AED",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "YEM",
+      "iso2": "YE",
+      "name": "Yemen",
+      "nameRu": "Йемен",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "ZMB",
+      "iso2": "ZM",
+      "name": "Zambia",
+      "nameRu": "Замбия",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "ZWE",
+      "iso2": "ZW",
+      "name": "Zimbabwe",
+      "nameRu": "Зимбабве",
+      "currency": "USD",
+      "region": "africa_middle_east_india"
+    },
+    {
+      "code": "AIA",
+      "iso2": "AI",
+      "name": "Anguilla",
+      "nameRu": "Ангилья",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "ATG",
+      "iso2": "AG",
+      "name": "Antigua and Barbuda",
+      "nameRu": "Антигуа и Барбуда",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "ARG",
+      "iso2": "AR",
+      "name": "Argentina",
+      "nameRu": "Аргентина",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "BHS",
+      "iso2": "BS",
+      "name": "Bahamas",
+      "nameRu": "Багамские острова",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "BRB",
+      "iso2": "BB",
+      "name": "Barbados",
+      "nameRu": "Барбадос",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "BLZ",
+      "iso2": "BZ",
+      "name": "Belize",
+      "nameRu": "Белиз",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "BMU",
+      "iso2": "BM",
+      "name": "Bermuda",
+      "nameRu": "Бермудские острова",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "BOL",
+      "iso2": "BO",
+      "name": "Bolivia",
+      "nameRu": "Боливия",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "BRA",
+      "iso2": "BR",
+      "name": "Brazil",
+      "nameRu": "Бразилия",
+      "currency": "BRL",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "VGB",
+      "iso2": "VG",
+      "name": "British Virgin Islands",
+      "nameRu": "Британские Виргинские острова",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "CYM",
+      "iso2": "KY",
+      "name": "Cayman Islands",
+      "nameRu": "Каймановы острова",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "CHL",
+      "iso2": "CL",
+      "name": "Chile",
+      "nameRu": "Чили",
+      "currency": "CLP",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "COL",
+      "iso2": "CO",
+      "name": "Colombia",
+      "nameRu": "Колумбия",
+      "currency": "COP",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "CRI",
+      "iso2": "CR",
+      "name": "Costa Rica",
+      "nameRu": "Коста-Рика",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "DMA",
+      "iso2": "DM",
+      "name": "Dominica",
+      "nameRu": "Доминика",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "DOM",
+      "iso2": "DO",
+      "name": "Dominican Republic",
+      "nameRu": "Доминиканская Республика",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "ECU",
+      "iso2": "EC",
+      "name": "Ecuador",
+      "nameRu": "Эквадор",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "SLV",
+      "iso2": "SV",
+      "name": "El Salvador",
+      "nameRu": "Сальвадор",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "GRD",
+      "iso2": "GD",
+      "name": "Grenada",
+      "nameRu": "Гренада",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "GTM",
+      "iso2": "GT",
+      "name": "Guatemala",
+      "nameRu": "Гватемала",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "GUY",
+      "iso2": "GY",
+      "name": "Guyana",
+      "nameRu": "Гайана",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "HND",
+      "iso2": "HN",
+      "name": "Honduras",
+      "nameRu": "Гондурас",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "JAM",
+      "iso2": "JM",
+      "name": "Jamaica",
+      "nameRu": "Ямайка",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "MEX",
+      "iso2": "MX",
+      "name": "Mexico",
+      "nameRu": "Мексика",
+      "currency": "MXN",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "MSR",
+      "iso2": "MS",
+      "name": "Montserrat",
+      "nameRu": "Монтсеррат",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "NIC",
+      "iso2": "NI",
+      "name": "Nicaragua",
+      "nameRu": "Никарагуа",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "PAN",
+      "iso2": "PA",
+      "name": "Panama",
+      "nameRu": "Панама",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "PRY",
+      "iso2": "PY",
+      "name": "Paraguay",
+      "nameRu": "Парагвай",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "PER",
+      "iso2": "PE",
+      "name": "Peru",
+      "nameRu": "Перу",
+      "currency": "PEN",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "KNA",
+      "iso2": "KN",
+      "name": "Saint Kitts and Nevis",
+      "nameRu": "Сент-Китс и Невис",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "LCA",
+      "iso2": "LC",
+      "name": "Saint Lucia",
+      "nameRu": "Сент-Люсия",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "VCT",
+      "iso2": "VC",
+      "name": "Saint Vincent and the Grenadines",
+      "nameRu": "Сент-Винсент и Гренадины",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "SUR",
+      "iso2": "SR",
+      "name": "Suriname",
+      "nameRu": "Суринам",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "TTO",
+      "iso2": "TT",
+      "name": "Trinidad and Tobago",
+      "nameRu": "Тринидад и Тобаго",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "TCA",
+      "iso2": "TC",
+      "name": "Turks and Caicos Islands",
+      "nameRu": "Теркс и Кайкос",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "URY",
+      "iso2": "UY",
+      "name": "Uruguay",
+      "nameRu": "Уругвай",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "VEN",
+      "iso2": "VE",
+      "name": "Venezuela",
+      "nameRu": "Венесуэла",
+      "currency": "USD",
+      "region": "latin_america_caribbean"
+    },
+    {
+      "code": "AUS",
+      "iso2": "AU",
+      "name": "Australia",
+      "nameRu": "Австралия",
+      "currency": "AUD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "BTN",
+      "iso2": "BT",
+      "name": "Bhutan",
+      "nameRu": "Бутан",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "BRN",
+      "iso2": "BN",
+      "name": "Brunei",
+      "nameRu": "Бруней",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "KHM",
+      "iso2": "KH",
+      "name": "Cambodia",
+      "nameRu": "Камбоджа",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "CHN",
+      "iso2": "CN",
+      "name": "China",
+      "nameRu": "Китай континентальный",
+      "currency": "CNY",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "FJI",
+      "iso2": "FJ",
+      "name": "Fiji",
+      "nameRu": "Фиджи",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "HKG",
+      "iso2": "HK",
+      "name": "Hong Kong",
+      "nameRu": "Гонконг",
+      "currency": "HKD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "IDN",
+      "iso2": "ID",
+      "name": "Indonesia",
+      "nameRu": "Индонезия",
+      "currency": "IDR",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "JPN",
+      "iso2": "JP",
+      "name": "Japan",
+      "nameRu": "Япония",
+      "currency": "JPY",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "KAZ",
+      "iso2": "KZ",
+      "name": "Kazakhstan",
+      "nameRu": "Казахстан",
+      "currency": "KZT",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "KGZ",
+      "iso2": "KG",
+      "name": "Kyrgyzstan",
+      "nameRu": "Киргизия",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "LAO",
+      "iso2": "LA",
+      "name": "Laos",
+      "nameRu": "Лаос",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "MAC",
+      "iso2": "MO",
+      "name": "Macau",
+      "nameRu": "Макао",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "MYS",
+      "iso2": "MY",
+      "name": "Malaysia",
+      "nameRu": "Малайзия",
+      "currency": "MYR",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "MDV",
+      "iso2": "MV",
+      "name": "Maldives",
+      "nameRu": "Мальдивы",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "FSM",
+      "iso2": "FM",
+      "name": "Micronesia",
+      "nameRu": "Микронезия",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "MNG",
+      "iso2": "MN",
+      "name": "Mongolia",
+      "nameRu": "Монголия",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "MMR",
+      "iso2": "MM",
+      "name": "Myanmar",
+      "nameRu": "Мьянма",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "NRU",
+      "iso2": "NR",
+      "name": "Nauru",
+      "nameRu": "Науру",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "NPL",
+      "iso2": "NP",
+      "name": "Nepal",
+      "nameRu": "Непал",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "NZL",
+      "iso2": "NZ",
+      "name": "New Zealand",
+      "nameRu": "Новая Зеландия",
+      "currency": "NZD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "PAK",
+      "iso2": "PK",
+      "name": "Pakistan",
+      "nameRu": "Пакистан",
+      "currency": "PKR",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "PLW",
+      "iso2": "PW",
+      "name": "Palau",
+      "nameRu": "Палау",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "PNG",
+      "iso2": "PG",
+      "name": "Papua New Guinea",
+      "nameRu": "Папуа – Новая Гвинея",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "PHL",
+      "iso2": "PH",
+      "name": "Philippines",
+      "nameRu": "Филиппины",
+      "currency": "PHP",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "SGP",
+      "iso2": "SG",
+      "name": "Singapore",
+      "nameRu": "Сингапур",
+      "currency": "SGD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "SLB",
+      "iso2": "SB",
+      "name": "Solomon Islands",
+      "nameRu": "Соломоновы острова",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "KOR",
+      "iso2": "KR",
+      "name": "South Korea",
+      "nameRu": "Республика Корея",
+      "currency": "KRW",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "LKA",
+      "iso2": "LK",
+      "name": "Sri Lanka",
+      "nameRu": "Шри-Ланка",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "TWN",
+      "iso2": "TW",
+      "name": "Taiwan",
+      "nameRu": "Тайвань",
+      "currency": "TWD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "TJK",
+      "iso2": "TJ",
+      "name": "Tajikistan",
+      "nameRu": "Таджикистан",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "THA",
+      "iso2": "TH",
+      "name": "Thailand",
+      "nameRu": "Таиланд",
+      "currency": "THB",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "TON",
+      "iso2": "TO",
+      "name": "Tonga",
+      "nameRu": "Тонга",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "TKM",
+      "iso2": "TM",
+      "name": "Turkmenistan",
+      "nameRu": "Туркменистан",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "UZB",
+      "iso2": "UZ",
+      "name": "Uzbekistan",
+      "nameRu": "Узбекистан",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "VUT",
+      "iso2": "VU",
+      "name": "Vanuatu",
+      "nameRu": "Вануату",
+      "currency": "USD",
+      "region": "asia_pacific"
+    },
+    {
+      "code": "VNM",
+      "iso2": "VN",
+      "name": "Vietnam",
+      "nameRu": "Вьетнам",
+      "currency": "VND",
+      "region": "asia_pacific"
+    }
+  ]
+}

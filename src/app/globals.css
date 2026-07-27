@@ -1,0 +1,161 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * Design tokens. Base palette is neutral-slate; the accent is a warm red carried
+ * over from the previous studio so the tool keeps its identity. Every semantic
+ * colour is declared in both themes — the UI is used in bright offices and at
+ * night against a dark editor, and neither should win.
+ */
+:root {
+  --radius: 0.625rem;
+
+  --background: oklch(0.995 0 0);
+  --foreground: oklch(0.21 0.03 258);
+
+  --card: oklch(1 0 0);
+  --card-foreground: var(--foreground);
+  --popover: oklch(1 0 0);
+  --popover-foreground: var(--foreground);
+
+  --primary: oklch(0.6 0.2 27);
+  --primary-foreground: oklch(0.985 0 0);
+
+  --secondary: oklch(0.968 0.007 248);
+  --secondary-foreground: oklch(0.28 0.03 258);
+
+  --muted: oklch(0.968 0.007 248);
+  --muted-foreground: oklch(0.55 0.02 257);
+
+  --accent: oklch(0.968 0.007 248);
+  --accent-foreground: oklch(0.28 0.03 258);
+
+  --destructive: oklch(0.58 0.22 27);
+  --destructive-foreground: oklch(0.985 0 0);
+
+  --success: oklch(0.62 0.16 155);
+  --success-foreground: oklch(0.985 0 0);
+  --warning: oklch(0.72 0.17 70);
+  --warning-foreground: oklch(0.21 0.03 258);
+  --info: oklch(0.6 0.16 250);
+  --info-foreground: oklch(0.985 0 0);
+
+  --border: oklch(0.925 0.008 248);
+  --input: oklch(0.925 0.008 248);
+  --ring: oklch(0.6 0.2 27);
+
+  --sidebar: oklch(0.985 0.003 248);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-border: oklch(0.925 0.008 248);
+  --sidebar-accent: oklch(0.955 0.008 248);
+  --sidebar-accent-foreground: oklch(0.28 0.03 258);
+}
+
+.dark {
+  --background: oklch(0.185 0.018 258);
+  --foreground: oklch(0.93 0.012 248);
+
+  --card: oklch(0.222 0.02 258);
+  --card-foreground: var(--foreground);
+  --popover: oklch(0.222 0.02 258);
+  --popover-foreground: var(--foreground);
+
+  --primary: oklch(0.64 0.2 27);
+  --primary-foreground: oklch(0.985 0 0);
+
+  --secondary: oklch(0.278 0.022 258);
+  --secondary-foreground: oklch(0.93 0.012 248);
+
+  --muted: oklch(0.278 0.022 258);
+  --muted-foreground: oklch(0.68 0.02 252);
+
+  --accent: oklch(0.298 0.024 258);
+  --accent-foreground: oklch(0.93 0.012 248);
+
+  --destructive: oklch(0.62 0.21 27);
+  --destructive-foreground: oklch(0.985 0 0);
+
+  --success: oklch(0.68 0.15 155);
+  --success-foreground: oklch(0.16 0.02 258);
+  --warning: oklch(0.78 0.15 70);
+  --warning-foreground: oklch(0.16 0.02 258);
+  --info: oklch(0.68 0.14 250);
+  --info-foreground: oklch(0.16 0.02 258);
+
+  --border: oklch(0.32 0.022 258);
+  --input: oklch(0.32 0.022 258);
+  --ring: oklch(0.64 0.2 27);
+
+  --sidebar: oklch(0.205 0.019 258);
+  --sidebar-foreground: var(--foreground);
+  --sidebar-border: oklch(0.3 0.022 258);
+  --sidebar-accent: oklch(0.268 0.022 258);
+  --sidebar-accent-foreground: oklch(0.93 0.012 248);
+}
+
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+  --color-sidebar: var(--sidebar);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  /* IBM Plex reads as an instrument rather than a website: engineered letterforms,
+     unambiguous digits, and a mono cut that lines up in dense price columns. */
+  --font-sans: var(--font-plex-sans), ui-sans-serif, system-ui, sans-serif;
+  --font-mono: var(--font-plex-mono), ui-monospace, "SF Mono", Menlo, monospace;
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-feature-settings: "cv11", "ss01";
+    -webkit-font-smoothing: antialiased;
+  }
+
+  /* Prices, coefficients and FX rates are compared column-wise — they must line up. */
+  .tabular {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border) transparent;
+}
