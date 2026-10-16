@@ -6,6 +6,7 @@
  * opening a browser, and `migrate` converts a 1.x workspace in place.
  */
 
+import "./env";
 import { migrateCommand } from "./commands/migrate";
 import { pullCommand } from "./commands/pull";
 import { pushCommand } from "./commands/push";
